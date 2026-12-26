@@ -100,48 +100,108 @@ class Outputs(unittest.TestCase):
         self.assertEqual(refs, expected_ini)
         github = next(i for i, line in enumerate(INI)
                       if line.startswith("ruleset=") and "GitHub.list" in line)
-        self.assertLess(INI.index(refs[-1]), github)
+        for key in gen.PRODUCTS:
+            self.assertLess(INI.index(f"ruleset={EXPECTED[key]},{BASE}clash/{key}.list"), github)
+
+    def test_global_config_and_full_parity(self):
+        policies = []
+        expected_mobile = []
+        all_rules = set()
+        for line in INI:
+            if not line.startswith("ruleset=") or ",[]" in line:
+                continue
+            policy, url = line[8:].split(",", 1)
+            key = Path(url).stem
+            self.assertEqual(url, f"{BASE}clash/{key}.list")
+            self.assertEqual(policy, gen.POLICIES[key])
+            self.assertIn(policy, [s.split("=", 1)[1].split(chr(96))[0]
+                                   for s in INI if s.startswith("custom_proxy_group=")])
+            policies.append(key)
+            rows = read_rules("clash", key)
+            self.assertTrue(rows)
+            translated = []
+            for row in rows:
+                kind, value, *args = row.split(",")
+                self.assertEqual(args, ["no-resolve"] if kind.startswith("IP-") else [])
+                if kind.startswith("IP-CIDR"):
+                    version = ipaddress.ip_network(value).version
+                    self.assertEqual(kind, "IP-CIDR" if version == 4 else "IP-CIDR6")
+                rule = gen.Rule(kind, value)
+                self.assertFalse(gen.covered(rule, all_rules), (key, rule))
+                all_rules.add(rule)
+                translated.append(f"{TYPES[kind]}, {value}, {policy}")
+                expected_mobile.append(f"{TYPES[kind]}, {value}, {policy.split(' ', 1)[1]}")
+            self.assertEqual(read_rules("quantumultx", key), translated)
+        self.assertEqual(policies, list(gen.POLICIES))
+        self.assertEqual(read_rules("quantumultx", "Global"), expected_mobile)
+        self.assertEqual([s for s in INI if s.startswith("ruleset=")][-2:],
+                         ["ruleset=➡️ 国内,[]GEOIP,CN,no-resolve", "ruleset=🌍 国外,[]FINAL"])
+        snippet = (ROOT / "quantumultx-global.conf").read_text().splitlines()
+        self.assertEqual([s for s in snippet if s.startswith("https:")], [
+            f"{BASE}quantumultx/Global.list, tag=全局分流, update-interval=86400, opt-parser=false, enabled=true"])
+        self.assertEqual(snippet[-2:], ["geoip, cn, 国内", "final, 国外"])
+        self.assertEqual({name for _, _, feeds, _ in gen.routes.ROUTES for name in feeds}, set(gen.FEEDS))
+        for name, url in {**gen.SOURCES, **gen.FEEDS}.items():
+            if name != "OpenAI-Voice":
+                self.assertTrue(url.startswith("https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/"))
+
+    def test_global_ip_order(self):
+        routes = []
+        for line in read_rules("quantumultx", "Global"):
+            kind, value, policy = line.split(", ")
+            if kind in ("ip-cidr", "ip6-cidr"):
+                routes.append((ipaddress.ip_network(value), policy))
+        for policy, samples in {
+                "Claude": "160.79.104.1 2607:6bc0::1",
+                "Test": "74.125.250.129 142.251.215.5",
+                "流媒体": "172.110.32.8 216.73.80.1 2620:120:e000::5",
+                "社交媒体": "31.13.75.1 199.16.158.1 91.108.4.8 2001:b28:f23c::1",
+                "Google": "74.125.100.5 173.194.1.1",
+                "Apple": "17.1.1.1 2620:149::1",
+                "Game": "155.133.224.5",
+                "国内": "223.5.5.5",
+                "国外": "142.171.133.1"}.items():
+            for host in samples.split():
+                address = ipaddress.ip_address(host)
+                self.assertEqual(next((p for net, p in routes if address in net), None), policy, host)
 
     def test_business_routes(self):
-        # Minimal non-AI fixtures from the existing lists. Use the INI's real order.
-        samples = {"Twitter": ["x.com", "twitter.com", "twimg.com", "grok.com"],
-                   "Microsoft": ["bing.com", "microsoft.com"],
-                   "Google": ["googleapis.com", "google.com", "gstatic.com", "googleusercontent.com",
-                              "redirector.gvt1.com", "redirector.offline-maps.gvt1.com", "beacons.gvt2.com"],
-                   "GitHub": ["githubcopilot.com", "github.com"]}
-        groups = load_groups()
+        # Read the actual ordered data. The parity test checks every QX entry
+        # against the corresponding INI rule, including its position.
         routes = []
         for s in INI:
-            if not s.startswith("ruleset="):
-                continue
-            policy, url = s[8:].split(",", 1)
-            key = Path(url).stem
-            if key == "Check":
-                content = (ROOT / "list/Check.list").read_text(encoding="utf-8")
-                for _, line in gen.lines(content):
-                    if line.startswith("DOMAIN"):
-                        routes.append((gen.domain(*line.split(",")), policy))
-            elif key in gen.PRODUCTS or key in ("YouTube-Priority", "YouTube"):
-                routes.extend((r, policy) for r in groups[key])
-            elif "blackmatrix7/" in url:
-                routes.extend((gen.Rule("DOMAIN-SUFFIX", d), policy) for d in samples.get(key, []))
-                if key == "Google":
-                    routes.append((gen.Rule("DOMAIN-KEYWORD", key.lower()), policy))
-        for policy, hosts in {"🗣️ 社交媒体": "x.com api.x.com twitter.com pbs.twimg.com",
+            if s.startswith("ruleset=") and ",[]" not in s:
+                policy, url = s[8:].split(",", 1)
+                for row in read_rules("clash", Path(url).stem):
+                    if row.startswith("DOMAIN"):
+                        routes.append((gen.Rule(*row.split(",")), policy))
+        for policy, hosts in {"🗣️ 社交媒体": "x.com api.x.com twitter.com pbs.twimg.com t.me "
+                                             "web.telegram.org www.tiktok.com www.instagram.com "
+                                             "www.facebook.com web.whatsapp.com",
+                              "📈 嘉信盈透": "schwab.com schwab.com.cn ibkr.com interactivebrokers.com.hk",
+                              "👌 Crypto": "okx.com bybit.com bybit-exchange.github.io tronlink.org",
+                              "🌍 国外": "github.com raw.githubusercontent.com pages.github.io",
+                              "🕹️ Game": "xbox.com store.steampowered.com steamcommunity.com "
+                                         "epicgames.com ea.com battle.net ubisoft.com sony.com nintendo.com",
+                              "🎞️ Emby": "emby1.69yun69.com makima.online",
+                              "🍎 Apple": "www.apple.com.cn apple.com icloud.com",
+                              "➡️ 国内": "open.spotify.com www.baidu.com bilibili.com douyin.com "
+                                        "qq.com abc.example.cn",
                               "🔍 Google": "maps.googleapis.com fonts.gstatic.com accounts.google.com "
-                                          "drive.google.com lh3.googleusercontent.com redirector.gvt1.com "
+                                          "drive.google.com lh3.googleusercontent.com lh3.ggpht.com redirector.gvt1.com "
                                           "redirector.offline-maps.gvt1.com beacons.gvt2.com",
-                              "⏱️ Test": "speed.cloudflare.com speedtest.net other.l.google.com",
-                              "Ⓜ️ Microsoft": "www.bing.com",
+                              "⏱️ Test": "speed.cloudflare.com speedtest.net fast.com ip-api.com other.l.google.com",
+                              "Ⓜ️ Microsoft": "www.bing.com office.com microsoft.com login.microsoftonline.com",
                               "🎬 流媒体": "www.youtube.com music.youtube.com www.youtube.co.jp youtu.be "
                                           "www.youtube-nocookie.com i.ytimg.com yt3.googleusercontent.com "
                                           "yt3.ggpht.com rr1---sn-test.googlevideo.com video.google.com "
                                           "youtube-ui.l.google.com wide-youtube.l.google.com "
                                           "youtube.googleapis.com youtubei.googleapis.com "
                                           "youtubeembeddedplayer.googleapis.com youtubeanalytics.googleapis.com "
-                                          "youtubereporting.googleapis.com",
+                                          "youtubereporting.googleapis.com netflix.com disneyplus.com hbo.com",
                               CLAUDE: "api.anthropic.com challenges.cloudflare.com",
-                              AI: "api.githubcopilot.com grok.x.com grok.com gemini.google.com "
+                              AI: "api.githubcopilot.com copilot.github.com grok.x.com grok.com gemini.google.com "
+                                  "meta.ai copilot.microsoft.com api.x.ai cursor.com perplexity.ai "
                                   "generativelanguage.googleapis.com aistudio.google.com "
                                   "notebooklm.google.com chatgpt.com"}.items():
             for host in hosts.split():
@@ -153,17 +213,19 @@ class Outputs(unittest.TestCase):
         remote = [s for s in QX_YOUTUBE if s.startswith("https:")]
         self.assertEqual(len(remote), len(YOUTUBE))
         refs = [s for s in INI if s.startswith("ruleset=") and "YouTube" in s]
-        self.assertEqual(refs, [f"ruleset={MEDIA},{BASE}clash/{k}.list" for k in YOUTUBE])
+        self.assertEqual(refs, [f"ruleset={MEDIA},{BASE}clash/{k}.list"
+                                for k in ("YouTube-Priority", "YouTube", "YouTube-IP")])
         for key, line in zip(YOUTUBE, remote):
             self.assertEqual(line.split(", "), [f"{BASE}quantumultx/{key}.list", f"tag={key}",
                              f"force-policy={MEDIA}", "update-interval=86400",
                              "opt-parser=false", "enabled=true"])
-        check = next(i for i, s in enumerate(INI) if s.endswith("/Check.list"))
+        check = next(i for i, s in enumerate(INI) if s.endswith("/Test.list"))
         voice = next(i for i, s in enumerate(INI) if s.endswith("/OpenAI-Voice.list"))
-        google = next(i for i, s in enumerate(INI) if s.endswith("/Google/Google.list"))
+        google = next(i for i, s in enumerate(INI) if s.endswith("/Google.list"))
         self.assertLess(INI.index(refs[0]), check)
-        self.assertIn(refs[1], INI[voice + 1:google])
-        self.assertGreater(INI.index(refs[2]), google)
+        google_ip = next(i for i, s in enumerate(INI) if s.endswith("/Google-IP.list"))
+        self.assertIn(refs[2], INI[voice + 1:google_ip])
+        self.assertGreater(INI.index(refs[1]), google)
 
     def test_youtube_partition(self):
         groups = load_groups()
@@ -224,6 +286,34 @@ class Generator(unittest.TestCase):
         self.assertFalse(suffix.covers(gen.Rule("DOMAIN", "notfoo.org")))
         self.assertFalse(gen.Rule("DOMAIN", "foo.org").covers(suffix))
         self.assertTrue(gen.domain("DOMAIN-KEYWORD", "foo").covers(suffix))
+
+    def test_classical_conversion(self):
+        with patch.dict(gen.routes.MINIMUM, {"ip/telegram": 1, "disney": 1, "google": 1}):
+            self.assertEqual(gen.classical("ip/telegram", "IP-CIDR,2001:b28:f23c::/48"),
+                             {("IP-CIDR6", "2001:b28:f23c::/48")})
+            self.assertEqual(gen.classical("Check", "IP-CIDR,74.125.250.129/24,no-resolve", local=True),
+                             {("IP-CIDR", "74.125.250.0/24")})
+            self.assertEqual(gen.classical("google", "DOMAIN,foo.google.com\nDOMAIN-SUFFIX,google"),
+                             {("DOMAIN", "foo.google.com"), ("DOMAIN-SUFFIX", "google")})
+            self.assertEqual(len(gen.classical("disney", r"DOMAIN-REGEX,^hses[1-7]?\.akamaized\.net$")), 8)
+            for bad in ("", "DOMAIN-SUFFIX,com", "DOMAIN,abc.com,direct", "DOMAIN-KEYWORD,google",
+                        "IP-CIDR,10.0.0.0/8", "DOMAIN-SUFFIX,amazonaws.com",
+                        "DOMAIN-REGEX,^.*", "IP-ASN,399358", "not-a-rule"):
+                with self.assertRaises(ValueError, msg=bad):
+                    gen.classical("google", bad)
+            for bad in ("DOMAIN,example.org", "IP-CIDR,10.0.0.0/8", "IP-CIDR6,1.1.1.0/24",
+                        "IP-CIDR,0.0.0.0/0", "IP-CIDR,1.1.1.1/24", "IP-CIDR,1.1.1.0/24,DIRECT"):
+                with self.assertRaises(ValueError, msg=bad):
+                    gen.classical("ip/telegram", bad)
+        with self.assertRaisesRegex(ValueError, "size"):
+            gen.classical("apple", "DOMAIN-SUFFIX,apple.com")
+
+    def test_protected_networks(self):
+        groups = {key: set() for key in gen.POLICIES}
+        groups["Claude-IP"].add(gen.Rule("IP-CIDR", "160.79.104.0/23"))
+        groups["Social-IP"].add(gen.Rule("IP-CIDR", "160.79.104.0/24"))
+        with self.assertRaisesRegex(ValueError, "network overlap"):
+            gen.check_networks(groups)
 
     def test_bad_feed(self):
         for value in ("", "   # error", "<html>Bad gateway</html>", "+.foo.*", "regexp:.*", "+.one.net"):

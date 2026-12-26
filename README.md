@@ -1,6 +1,23 @@
 # OpenClash 与 Quantumult X 分流配置
 
-[OpenClash 全局配置](clash-all-global.ini) · [Quantumult X AI 片段](quantumultx-ai.conf) · [Quantumult X YouTube 片段](quantumultx-youtube.conf) · [更新记录](https://github.com/Sheltonieh/clash/actions/workflows/update-rules.yml) · [原 OpenClash 配置视频](https://www.youtube.com/watch?v=S2l_0g4EOHk&t=2s)
+[OpenClash 全局配置](clash-all-global.ini) · [Quantumult X 全局片段](quantumultx-global.conf) · [Quantumult X AI 片段](quantumultx-ai.conf) · [Quantumult X YouTube 片段](quantumultx-youtube.conf) · [更新记录](https://github.com/Sheltonieh/clash/actions/workflows/update-rules.yml) · [原 OpenClash 配置视频](https://www.youtube.com/watch?v=S2l_0g4EOHk&t=2s)
+
+## 全局分流顺序
+
+两端共用[策略顺序和上游映射](scripts/routes.py)。生成器从 [MetaCubeX 域名清单](https://github.com/MetaCubeX/meta-rules-dat/tree/meta/geo/geosite/classical) 和 [IP 清单](https://github.com/MetaCubeX/meta-rules-dat/tree/meta/geo/geoip/classical) 拉取业务规则，合并本地补充，并按域名边界去重。更早的专用主机可以和后续的大范围后缀并存。
+
+| 先后 | 策略 | 处理方式 |
+|---|---|---|
+| 1 | 流媒体、Claude、AI | YouTube 专用主机在 Test 之前。Gemini、Grok、Meta AI、Copilot 先于 Google、X、Meta、GitHub 和 Microsoft |
+| 2 | Test、嘉信盈透、Crypto、Emby | `fast.com` 用于测速，`bybit-exchange.github.io` 走 Crypto，券商的国内域名先于 `.cn` |
+| 3 | 国外、社交媒体、Game、流媒体、国内 | GitHub 走国外，X、Telegram、TikTok、WhatsApp、Meta 社交服务走社交媒体。Xbox、Steam 等走 Game，Disney、Netflix、HBO 走流媒体，Spotify 走国内 |
+| 4 | Apple、Microsoft、Google、流媒体 | 通用服务后匹配。Google 清单剔除了 YouTube 地区站点，由剩余的 YouTube 清单接管 |
+| 5 | 专用 IP | Claude 和 ChatGPT 语音优先。YouTube、测速、社交、流媒体、Apple、Google、游戏按序匹配，测速的 `74.125.250.0/24` 优先于 Google 的 `74.125.0.0/16` |
+| 6 | 国外、国内、最终兜底 | 本地 Proxy、Direct 先于 `geolocation-cn` 和 `.cn`。已知的中国 IP 走国内，其余走国外。两端使用各自的 GeoIP 数据库 |
+
+[Check](list/Check.list)、[stock](list/stock.list)、[Bybit](list/Bybit.list)、[xnb](list/xnb.list)、[Emby](list/Emby.list)、[Proxy](list/Proxy.list)、[Direct](list/Direct.list) 保留自定义规则。Telegram、Twitter、Facebook、Netflix 的 IP 使用 MetaCubeX。Apple、Steam、暴雪、Google 和 YouTube 的专用地址在 `list/*-IP.list` 维护。没有引入覆盖大量云租户的 Google、AWS 网段，也没有沿用旧的进程名、宽泛品牌关键词和第三方 ASN。ChatGPT Voice 继续使用 Sukka，Claude 使用本地网段和 AS399358。
+
+精确域名、后缀、IPv4、IPv6 按各端格式输出。两端无法等价表示所有正则。Disney 和 Epic 的有限主机模式会展开成精确域名，已审查的其他表达式见 [SKIP](scripts/routes.py)。部分已被后缀覆盖，部分共享托管主机可能走后续规则，例如 Netflix 在 AWS 的动态地址。新增未知正则会使工作流停止，避免将整个公共 CDN 分给单个服务。
 
 ## 选择出口
 
@@ -18,8 +35,8 @@
 | [Claude-IP](rules/clash/Claude-IP.list) · [QX](rules/quantumultx/Claude-IP.list) | 🟠 Claude | [Anthropic 入站地址](https://platform.claude.com/docs/en/api/ip-addresses#inbound-ip-addresses) 和 AS399358 |
 | [OpenAI-Voice](rules/clash/OpenAI-Voice.list) · [QX](rules/quantumultx/OpenAI-Voice.list) | ✨ AI | [Sukka AI IP](https://ruleset.skk.moe/Clash/ip/ai.txt) 拆出 Anthropic ASN 后的语音网段 |
 | [YouTube-Priority](rules/clash/YouTube-Priority.list) · [QX](rules/quantumultx/YouTube-Priority.list) | 🎬 流媒体 | [本地优先域名](list/YouTube-Priority.list) |
-| [YouTube-IP](rules/clash/YouTube-IP.list) · [QX](rules/quantumultx/YouTube-IP.list) | 🎬 流媒体 | [blackmatrix7 YouTube](https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/YouTube/YouTube.list) 的 IPv4、IPv6 网段 |
-| [YouTube](rules/clash/YouTube.list) · [QX](rules/quantumultx/YouTube.list) | 🎬 流媒体 | 同一上游中未被优先清单覆盖的域名和关键词 |
+| [YouTube-IP](rules/clash/YouTube-IP.list) · [QX](rules/quantumultx/YouTube-IP.list) | 🎬 流媒体 | [本地 IPv4、IPv6 网段](list/YouTube-IP.list) |
+| [YouTube](rules/clash/YouTube.list) · [QX](rules/quantumultx/YouTube.list) | 🎬 流媒体 | [MetaCubeX YouTube](https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/classical/youtube.list) 中其余专用域名 |
 
 ## OpenClash
 
@@ -31,13 +48,22 @@
 
 ### YouTube 分流
 
-全局 INI 先匹配 [YouTube 专用域名](list/YouTube-Priority.list)，包括网页、音乐、嵌入播放器、视频 CDN、头像、API 和 `youtube-ui.l.google.com` 等主机。AI 规则之后、Google 规则之前，另将两个 IPv4 和一个 IPv6 的 YouTube 网段交给 `🎬 流媒体`。这些 IP 规则使用 `no-resolve`。
+全局 INI 先匹配 [YouTube 专用域名](list/YouTube-Priority.list)，包括网页、音乐、嵌入播放器、视频 CDN、头像、API 和 `youtube-ui.l.google.com` 等主机。AI 的 IP 规则之后、Google 的 IP 规则之前，另将两个 IPv4 和一个 IPv6 的 YouTube 网段交给 `🎬 流媒体`。这些 IP 规则使用 `no-resolve`。
 
-剩余域名和关键词放在 Google 之后，保留 Google 下载和地图对 `gvt1.com`、`gvt2.com` 部分子域的优先权。其他 `l.google.com` 主机仍走 Test。共享的 Google 登录主机、通用 API 和缺少域名的共享 IP 无法仅靠规则区分请求来自哪个应用。
+地区站点等剩余域名放在 Google 之后，共享的 `gvt1.com`、`gvt2.com`、`ggpht.com` 和 `ggpht.cn` 归 Google。专用头像主机 `yt3.ggpht.com` 在第一组优先命中。其他 `l.google.com` 主机仍走 Test。共享的 Google 登录主机、通用 API 和缺少域名的共享 IP 无法仅靠规则区分请求来自哪个应用。
 
 两端由同一次构建生成三份清单。旧的 `list/YouTube.list` 仅供旧版 INI 使用，里面的 `199.16.158.0/24` 属于 [Twitter 地址段](https://ipregistry.co/AS13414/199.16.156.0/22)，不再作为全局配置的 YouTube 网段。
 
 ## iPhone · Quantumult X
+
+### 使用完整分流
+
+1. 备份配置，打开[全局合并片段](quantumultx-global.conf)。将其中的资源行加到现有 `[filter_remote]`，放在需要优先的设备专用规则之后。保留节点、DNS、脚本、重写、MITM 和局域网直连，将片段里的国内、国外兜底放在 `[filter_local]` 末尾。
+2. 确保 `[policy]` 已有 14 个不带图标的名称，即 `Claude`、`AI`、`Test`、`嘉信盈透`、`Crypto`、`Emby`、`国外`、`社交媒体`、`Game`、`流媒体`、`国内`、`Apple`、`Microsoft`、`Google`。Claude 使用手动节点，AI 可把 Claude 作为首选。国内和 Test 可将 direct 设为首选。
+3. 停用重复的旧业务订阅，更新[全局原生资源](https://raw.githubusercontent.com/Sheltonieh/clash/refs/heads/main/rules/quantumultx/Global.list)。这份资源已经包含 AI 和 YouTube。不要对它设置 `force-policy`，否则会覆盖清单里的多组策略。规则和顺序每 86400 秒一起更新。新增策略组或更名时需同步修改手机的 `[policy]`。
+4. 设备专用规则和本地优先规则仍可能改变实际命中。检查连接记录，确认 Google Voice、广告拦截等例外符合需要。公开仓库只生成共用片段和分流资源，不管理手机的节点和私有设置。配置字段见 [Quantumult X 官方示例](https://github.com/crossutility/Quantumult-X/blob/master/sample.conf)。
+
+下面两个片段用于只订阅部分业务的场景。它们保留带图标的策略名称，不要与全局资源重复添加。
 
 ### 只新增 YouTube
 
@@ -49,7 +75,7 @@
 | --- | --- | --- |
 | `YouTube-Priority` | Test、Google 和其他宽泛资源之前 | 视频播放、封面、头像、API 和嵌入播放器 |
 | `YouTube-IP` | AI 和 OpenAI-Voice 之后、Google 之前 | 直接连接 YouTube 网段的流量 |
-| `YouTube` | Google、Test 之后，通用代理和兜底之前 | 地区站点、共享 CDN 后缀和关键词 |
+| `YouTube` | Google、Test 之后，通用代理和兜底之前 | 地区站点和其他专用域名 |
 
 停用重复的旧 YouTube 资源，手动更新这三份资源。用连接日志核对 `youtubei.googleapis.com`、`youtube-ui.l.google.com`、`*.googlevideo.com` 进入流媒体，`maps.googleapis.com` 和 `redirector.gvt1.com` 仍走 Google，`gemini.google.com` 仍走 AI。片段不替换手机已有的 Google、Test 分流。缺少对应资源，或本地规则、插入资源、分流优化改变优先级时，实际结果可能不同。
 
@@ -69,7 +95,7 @@
 
 ## 日常维护
 
-YouTube 补充域名写入 [YouTube-Priority.list](list/YouTube-Priority.list)，仅使用专用的完整域名或后缀。生成器会拆出上游 IP，去掉已由优先清单覆盖的重复项，并检查 AI 交叉匹配。不要把 `gvt1.com` 等共享后缀或关键词放入优先清单。
+YouTube 补充域名写入 [YouTube-Priority.list](list/YouTube-Priority.list)，仅使用专用的完整域名或后缀。生成器会合并本地专用 IP，去掉已由优先清单覆盖的重复项，并检查 AI 交叉匹配。不要把 `gvt1.com` 等共享后缀或关键词放入优先清单。
 
 AI 补充规则编辑 [Claude-Extra.list](list/Claude-Extra.list) 和 [AI-Extra.list](list/AI-Extra.list)。后者按 `[OpenAI]`、`[Gemini]`、`[AI-Other]` 分类。精确主机写 `DOMAIN,api.example.org`，包含根域及子域写 `DOMAIN-SUFFIX,example.org`，谨慎使用 `DOMAIN-KEYWORD`。MetaCubeX 的普通行按精确主机解析，`+.` 表示根域和所有子域。
 
@@ -79,9 +105,9 @@ Claude 的 IP 段在本地按官方 **Inbound** 部分维护，不抓取易变�
 
 ### 每日同步和故障处理
 
-[GitHub Actions](.github/workflows/update-rules.yml) 每天计划在台北时间 04:17 执行，实际开始时间可能有延迟。修改补充文件、生成器、测试、配置或工作流并推送至 `main` 也会触发。在 Actions → Update AI and YouTube rules → Run workflow 选择 `main` 可手动重试。
+[GitHub Actions](.github/workflows/update-rules.yml) 每天计划在台北时间 04:17 执行，实际开始时间可能有延迟。修改补充文件、生成器、测试、配置或工作流并推送至 `main` 也会触发。在 Actions → Update OpenClash and Quantumult X rules → Run workflow 选择 `main` 可手动重试。
 
-上游下载失败、数据为空、格式异常、网段冲突、未识别的 ASN、过宽的公共域名或关键服务丢失时停止更新。脚本检查上游最低数量及输出数量相对前一版的变化，超出原数量的 65%–175% 范围会中止。先查 Actions 日志和上游变动，确认合理后再调整校验。测试通过后仅提交有变化的生成文件，两个平台共用一个提交。生成目录的变更不会递归触发。不要在此公开仓库存放订阅链接、密钥或带节点凭据的 YAML。
+上游下载失败、数据为空、格式异常、网段冲突、未识别的 ASN、过宽的公共域名或关键服务丢失时停止更新。脚本检查上游最低数量及输出数量相对前一版的变化，超出原数量的 65%–175% 范围会中止。先查 Actions 日志和上游变动，确认合理后再调整校验。测试通过后仅提交有变化的生成文件，两个平台共用一个提交。全局 INI 的策略组及其后的内容原样保留，前面的规则区和 Quantumult X 全局片段由生成器管理。生成目录的变更不会递归触发。不要在此公开仓库存放订阅链接、密钥或带节点凭据的 YAML。
 
 在仓库根目录使用 Python 3.9+ 和 curl 执行以下命令。
 
@@ -91,6 +117,6 @@ python3 -B -m unittest discover -s tests -v
 python3 -B scripts/generate_rules.py --check
 ```
 
-第一条联网生成，第二条离线测试，第三条联网比对且不写文件。用 `--source-dir 目录` 可离线读取缓存的 `anthropic.list`、`openai.list`、`google-deepmind.list`、`category-ai-!cn.list`、`ai.txt` 和上游 `YouTube.list`。不要手改 `rules/` 下的生成结果。
+第一条联网生成，第二条离线测试，第三条联网比对且不写文件。用 `--source-dir 目录` 可离线读取所有上游缓存。按 URL 的文件名存放，GeoIP 文件加 `ip-` 前缀以区分同名域名清单，例如 `twitter.list` 和 `ip-twitter.list`。不要手改 `rules/` 下的生成结果。
 
 域名数据来自 [MetaCubeX](https://github.com/MetaCubeX/meta-rules-dat) 和 [V2Fly 社区](https://github.com/v2fly/domain-list-community)。语音 IP 取自 [Sukka Ruleset](https://github.com/SukkaW/Surge)，经拆分、去重和双端格式转换，相关数据沿用 [AGPL-3.0](licenses/Sukka-AGPL-3.0.txt)。

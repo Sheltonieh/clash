@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
-"""Build AI and YouTube rules for both clients. Requires Python 3.9+ and curl."""
+"""Build the global routing configuration and rules for both clients. Requires Python 3.9+ and curl."""
 import argparse
 import ipaddress
 import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import NamedTuple
+
+if __package__:
+    from . import routes
+else:
+    import routes
 
 ROOT = Path(__file__).resolve().parents[1]
 META = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/"
@@ -19,16 +25,14 @@ PRODUCTS = {
 }
 SOURCES = {key: META + slug + ".list" for key, slug in PRODUCTS.items()}
 SOURCES["OpenAI-Voice"] = "https://ruleset.skk.moe/Clash/ip/ai.txt"
-SOURCES["YouTube"] = ("https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/"
-                      "refs/heads/master/rule/Clash/YouTube/YouTube.list")
+SOURCES["YouTube"] = META + "classical/youtube.list"
+FEEDS = {name: (META.replace("geosite/", "geoip/") if name.startswith("ip/") else META)
+         + "classical/" + name.split("/")[-1] + ".list" for name in routes.MINIMUM}
+RAW = "https://raw.githubusercontent.com/Sheltonieh/clash/refs/heads/main/rules/"
 # Bootstrap sanity limits; existing outputs also provide a relative size check.
 MIN_SOURCE = {"Claude": 8, "OpenAI": 10, "Gemini": 20, "AI-Other": 80, "OpenAI-Voice": 100,
               "YouTube": 100}
-CLAUDE, AI = "🟠 Claude", "✨ AI"
-POLICIES = {key: CLAUDE if key.startswith("Claude") else AI
-            for key in (*PRODUCTS, "Claude-IP", "OpenAI-Voice")}
-YOUTUBE = ("YouTube-Priority", "YouTube-IP", "YouTube")
-POLICIES.update(dict.fromkeys(YOUTUBE, "🎬 流媒体"))
+POLICIES = {key: policy for key, policy, _, _ in routes.ROUTES}
 QX = {"DOMAIN": "host", "DOMAIN-SUFFIX": "host-suffix", "DOMAIN-KEYWORD": "host-keyword",
       "IP-CIDR": "ip-cidr", "IP-CIDR6": "ip6-cidr", "IP-ASN": "ip-asn"}
 BLOCKED = set("""
@@ -128,6 +132,8 @@ def parse_source(key, text):
     for i, line in lines(text):
         try:
             if key == "YouTube":
+                if not line.startswith(("DOMAIN,", "DOMAIN-SUFFIX,")):
+                    raise ValueError(f"unexpected geosite rule: {line}")
                 rule = youtube_rule(line)
             elif key == "OpenAI-Voice":
                 rule = ip_rule(line)
@@ -169,6 +175,8 @@ def extras(directory):
                 raise ValueError(f"{file}:{i}: {error}") from error
     priority = (directory / "YouTube-Priority.list").read_text(encoding="utf-8-sig")
     groups["YouTube-Priority"] = {youtube_rule(line) for _, line in lines(priority)}
+    networks = (directory / "YouTube-IP.list").read_text(encoding="utf-8-sig")
+    groups["YouTube-IP"] = {ip_rule(line) for _, line in lines(networks)}
     return groups
 
 
@@ -184,7 +192,9 @@ def youtube_groups(upstream, priority, ai):
                            for r in priority):
         raise ValueError("invalid YouTube priority domains")
     ips = {r for r in upstream if r.kind in ("IP-CIDR", "IP-CIDR6")}
-    other = upstream - ips
+    # Shared Google avatar hosts belong to Google. Dedicated YouTube hosts
+    # such as yt3.ggpht.com are in the earlier priority list.
+    other = {r for r in upstream - ips if r.value not in shared}
     ai_domains = set().union(*(ai[key] for key in PRODUCTS))
     for r in priority | other:
         if (r.kind not in ("DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD")
@@ -253,12 +263,175 @@ def classify(sources, local):
     for version, kind in ((4, "IP-CIDR"), (6, "IP-CIDR6")):
         for net in ipaddress.collapse_addresses(n for n in voice if n.version == version):
             result["OpenAI-Voice"].add(ip_rule(f"{kind},{net}"))
-    result.update(youtube_groups(sources["YouTube"], local["YouTube-Priority"], result))
+    result.update(youtube_groups(sources["YouTube"] | local["YouTube-IP"],
+                                 local["YouTube-Priority"], result))
     return result
+
+
+def network(name, line):
+    kind, value, *args = map(str.strip, line.split(","))
+    if (kind not in ("IP-CIDR", "IP-CIDR6") or "/" not in value
+            or args not in ([], ["no-resolve"])):
+        raise ValueError(f"invalid network: {line}")
+    # Historic local /24 entries have host bits set. MetaCubeX uses IP-CIDR
+    # for both families, so identify the protocol from the address itself.
+    net = ipaddress.ip_network(value, strict=name not in ("Check", "Direct", "Proxy"))
+    expected = "IP-CIDR" if net.version == 4 else "IP-CIDR6"
+    if kind != expected and not (name.startswith("ip/") and kind == "IP-CIDR"):
+        raise ValueError(f"invalid address family: {line}")
+    minimum = 14 if name == "ip/facebook" else 16
+    if (not net.is_global or net.is_multicast
+            or (net.prefixlen < (minimum if net.version == 4 else 32)
+                and (name, str(net)) != ("Apple-IP", "17.0.0.0/8"))):
+        raise ValueError(f"invalid network range: {line}")
+    return Rule(expected, str(net))
+
+
+def classical(name, text, *, local=False):
+    result = set()
+    for i, line in lines(text):
+        try:
+            if line.startswith("IP-"):
+                if not local and not name.startswith("ip/"):
+                    raise ValueError("IP in a geosite source")
+                result.add(network(name, line))
+                continue
+            if name.startswith("ip/") or name.endswith("-IP"):
+                raise ValueError("expected network")
+            kind, value = map(str.strip, line.split(",", 1))
+            if kind == "DOMAIN-REGEX" and not local:
+                if (name, value) in routes.EXPAND:
+                    result.update(domain("DOMAIN", h) for h in routes.EXPAND[name, value])
+                elif value in routes.SKIP.get(name, ()):
+                    print(f"{name} reviewed regex omitted: {value}")
+                else:
+                    raise ValueError(f"unreviewed regex: {value}")
+            elif kind == "DOMAIN-SUFFIX" and value in routes.TLDS.get(name, "").split():
+                result.add(Rule(kind, value))
+            elif kind in ("DOMAIN", "DOMAIN-SUFFIX") or (local and kind == "DOMAIN-KEYWORD"):
+                if value.lower() in ("co.uk", "co.jp", "com.cn", "amazonaws.com", "akamai.net",
+                                     "akamaized.net", "cloudfront.net") or (
+                        value.lower() == "myqcloud.com" and name not in ("Direct", "geolocation-cn")):
+                    raise ValueError(f"shared domain: {value}")
+                result.add(domain(kind, value))
+            else:
+                raise ValueError(f"unexpected rule: {line}")
+        except ValueError as error:
+            raise ValueError(f"{name}:{i}: {error}") from error
+    minimum = 1 if local else routes.MINIMUM[name]
+    if not minimum <= len(result) <= (20000 if name == "geolocation-cn" else 5000):
+        raise ValueError(f"{name} unexpected source size: {len(result)}")
+    return result
+
+
+def covered(rule, seen):
+    if rule in seen:
+        return True
+    if rule.kind in ("DOMAIN", "DOMAIN-SUFFIX"):
+        labels = rule.value.split(".")
+        return any(("DOMAIN-SUFFIX", ".".join(labels[i:])) in seen for i in range(len(labels)))
+    return False
+
+
+def check_networks(groups):
+    # Check for overlaps across policies, including feeds which changed since
+    # the previous run. The Test /24 is an intentional exception to Google.
+    previous = {4: [], 6: []}
+    for key in POLICIES:
+        current = []
+        for rule in sorted(groups[key]):
+            if not rule.kind.startswith("IP-CIDR"):
+                continue
+            net = ipaddress.ip_network(rule.value)
+            for owner, first in previous[net.version]:
+                if not net.overlaps(first):
+                    continue
+                if key in ("Proxy", "Direct") and net.subnet_of(first):
+                    groups[key].remove(rule)
+                    break
+                if (owner, key) == ("Test-IP", "Google-IP") and net.supernet_of(first):
+                    continue
+                raise ValueError(f"network overlap: {owner} {first} and {key} {net}")
+            else:
+                current.append((key, net))
+        for owner, net in current:
+            previous[net.version].append((owner, net))
+
+
+def assemble(sources, directory):
+    groups = classify(sources, extras(directory))
+    seen = set()
+    for key, _, feeds, local in routes.ROUTES:
+        if key not in groups:
+            rules = set().union(*(sources[name] for name in feeds))
+            for name in local:
+                content = (directory / (name + ".list")).read_text(encoding="utf-8-sig")
+                addition = classical(name, content, local=True)
+                if name == "Check":
+                    addition = {r for r in addition if r.kind.startswith("IP-") == (key == "Test-IP")}
+                rules.update(addition)
+            if key == "China":
+                rules.add(Rule("DOMAIN-SUFFIX", "cn"))
+            if key == "Google":
+                # The upstream Google set includes the regional YouTube sites.
+                rules = {r for r in rules if not covered(r, groups["YouTube"])}
+            groups[key] = set()
+            # Prefer a parent suffix within one policy, never across priorities.
+            for rule in sorted(rules, key=lambda r: (r.kind != "DOMAIN-SUFFIX", r.value.count("."), r)):
+                if rule.kind.startswith("IP-") or not covered(rule, seen):
+                    groups[key].add(rule)
+                    seen.add(rule)
+        else:
+            for rule in groups[key]:
+                if covered(rule, seen):
+                    raise ValueError(f"{key} shadowed by an earlier rule: {rule}")
+            seen.update(groups[key])
+        if not groups[key]:
+            raise ValueError(f"{key} would be empty")
+    check_networks(groups)
+    return groups
+
+
+def configurations(groups, root):
+    outputs = {Path("rules") / name: data for name, data in render(groups).items()}
+    ini = Path("clash-all-global.ini")
+    marker = ";2、策略组"
+    existing = (root / ini).read_text(encoding="utf-8")
+    if existing.count(marker) != 1:
+        raise ValueError("missing or duplicated INI policy section")
+    tail = existing[existing.index(marker):]
+    names = {line.split("=", 1)[1].split(chr(96), 1)[0] for line in tail.splitlines()
+             if line.startswith("custom_proxy_group=")}
+    if not set(POLICIES.values()) <= names:
+        raise ValueError(f"missing policies: {set(POLICIES.values()) - names}")
+    lines_ini = [";1、域名组（由 scripts/generate_rules.py 生成，优先级见 scripts/routes.py）"]
+    # One resource lets a phone pick up future order changes atomically.
+    mobile = ["# Generated by scripts/generate_rules.py. Do not set force-policy.",
+              "# https://github.com/MetaCubeX/meta-rules-dat + local rules",
+              "# OpenAI Voice adapted from Sukka's Ruleset (AGPL-3.0) - " + SOURCES["OpenAI-Voice"]]
+    for key, policy in POLICIES.items():
+        lines_ini.append(f"ruleset={policy},{RAW}clash/{key}.list")
+        if key == "Claude-IP":
+            lines_ini += ["; Subconverter 0.9.0 忽略外部 IP-ASN，内联补齐。",
+                          "ruleset=🟠 Claude,[]IP-ASN,399358,no-resolve"]
+        plain = policy.split(" ", 1)[1]
+        mobile.append("# " + key)
+        mobile.extend(f"{QX[k]}, {v}, {plain}" for k, v in sorted(groups[key]))
+    lines_ini += ["ruleset=➡️ 国内,[]GEOIP,CN,no-resolve", "ruleset=🌍 国外,[]FINAL"]
+    outputs[ini] = "\n".join(lines_ini) + "\n\n" + tail
+    outputs[Path("rules/quantumultx/Global.list")] = "\n".join(mobile) + "\n"
+    outputs[Path("quantumultx-global.conf")] = (
+        "# 合并片段。请保留原有策略组、局域网规则及其他独立资源。\n"
+        "# 策略名使用不带图标的名称，见 README。不要设置 force-policy。\n"
+        "[filter_remote]\n"
+        f"{RAW}quantumultx/Global.list, tag=全局分流, update-interval=86400, opt-parser=false, enabled=true\n"
+        "\n[filter_local]\ngeoip, cn, 国内\nfinal, 国外\n")
+    return outputs
 
 
 def render(groups):
     outputs = {}
+    origins = {key: (feeds, local) for key, _, feeds, local in routes.ROUTES}
     for key, policy in POLICIES.items():
         if not groups[key]:
             raise ValueError(f"{key} would be empty")
@@ -266,16 +439,22 @@ def render(groups):
         header = ["# Generated by scripts/generate_rules.py. Do not edit."]
         if key == "YouTube-Priority":
             header.append("# Source: list/YouTube-Priority.list | before Test and Google")
-        elif key in ("YouTube", "YouTube-IP"):
+        elif key == "YouTube-IP":
+            header.append("# Source: list/YouTube-IP.list | before Google-IP")
+        elif key == "YouTube":
             header.append("# Source: " + SOURCES["YouTube"])
-            header.append("# After AI, before Google" if key == "YouTube-IP" else "# After Google and Test")
+            header.append("# After Google and Test")
         elif key in PRODUCTS:
             header.append("# Source: " + SOURCES[key] + " + local overrides")
         elif key == "Claude-IP":
             header.append("# https://platform.claude.com/docs/en/api/ip-addresses + AS399358")
-        else:
+        elif key == "OpenAI-Voice":
             header += ["# Adapted from Sukka's Ruleset (AGPL-3.0) - " + SOURCES[key],
                        "# https://github.com/SukkaW/Surge | https://openai.com/chatgpt-voice.json"]
+        else:
+            feeds, local = origins[key]
+            header.extend("# Source: " + FEEDS[name] for name in feeds)
+            header.extend("# Source: list/" + name + ".list" for name in local)
         clash = [f"{k},{v}" + (",no-resolve" if k.startswith("IP-") else "") for k, v in rules]
         qx = [f"{QX[k]}, {v}, {policy}" for k, v in rules]
         for client, rows in (("clash", clash), ("quantumultx", qx)):
@@ -304,8 +483,8 @@ def publish(directory, outputs, check=False):
     directory.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=directory) as tmp:
         for rel in changes:
-            (directory / rel.parent).mkdir(exist_ok=True)
-            (Path(tmp) / rel.parent).mkdir(exist_ok=True)
+            (directory / rel.parent).mkdir(parents=True, exist_ok=True)
+            (Path(tmp) / rel.parent).mkdir(parents=True, exist_ok=True)
             (Path(tmp) / rel).write_bytes(outputs[rel].encode("utf-8"))
         written = []
         try:
@@ -327,16 +506,22 @@ def main():
     parser.add_argument("--check", action="store_true", help="compare without writing")
     parser.add_argument("--source-dir", type=Path, help="offline inputs named after URL basenames")
     args = parser.parse_args()
-    sources = {}
-    for key, url in SOURCES.items():
-        print(f"Reading {key}: {url}", flush=True)
-        data = ((args.source_dir / url.split("/")[-1]).read_text(encoding="utf-8-sig")
+
+    def read(item):
+        name, url = item
+        filename = ("ip-" if name.startswith("ip/") else "") + url.split("/")[-1]
+        print(f"Reading {name}: {url}", flush=True)
+        data = ((args.source_dir / filename).read_text(encoding="utf-8-sig")
                 if args.source_dir else fetch(url))
-        sources[key] = parse_source(key, data)
-    groups = classify(sources, extras(ROOT / "list"))
+        rules = parse_source(name, data) if name in SOURCES else classical(name, data)
+        return name, rules
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        sources = dict(pool.map(read, {**SOURCES, **FEEDS}.items()))
+    groups = assemble(sources, ROOT / "list")
     for key in POLICIES:
         print(f"{key}: {len(groups[key])} -> {POLICIES[key]}")
-    changed = publish(ROOT / "rules", render(groups), args.check)
+    changed = publish(ROOT, configurations(groups, ROOT), args.check)
     if changed:
         print(f"Updated {changed} files.")
 

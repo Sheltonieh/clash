@@ -1,0 +1,4 @@
+# 迁移时保留的专用地址。原配置来源为 blackmatrix7/ios_rule_script 的 Clash 清单。
+# Google（排除 YouTube 和共享云网段）
+IP-CIDR,173.194.0.0/16,no-resolve
+IP-CIDR,74.125.0.0/16,no-resolve
