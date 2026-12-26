@@ -98,8 +98,11 @@ class Outputs(unittest.TestCase):
         # Minimal non-AI fixtures from the existing lists. Use the INI's real order.
         samples = {"Twitter": ["x.com", "twitter.com", "twimg.com", "grok.com"],
                    "Microsoft": ["bing.com", "microsoft.com"],
-                   "Google": ["googleapis.com", "google.com", "gstatic.com"],
-                   "GitHub": ["githubcopilot.com", "github.com"], "YouTube": ["youtube.com"]}
+                   "Google": ["googleapis.com", "google.com", "gstatic.com", "googleusercontent.com",
+                              "redirector.gvt1.com", "redirector.offline-maps.gvt1.com", "beacons.gvt2.com"],
+                   "GitHub": ["githubcopilot.com", "github.com"],
+                   "YouTube": ["youtube.com", "youtube.co.jp", "googlevideo.com", "ytimg.com",
+                               "gvt1.com", "gvt2.com", "ggpht.com", "youtubei.googleapis.com"]}
         groups = load_groups()
         routes = []
         for s in INI:
@@ -107,17 +110,48 @@ class Outputs(unittest.TestCase):
                 continue
             policy, url = s[8:].split(",", 1)
             key = Path(url).stem
-            if key in gen.PRODUCTS:
+            if key in ("Check", "YouTube-Priority"):
+                content = (ROOT / "list" / (key + ".list")).read_text(encoding="utf-8")
+                for _, line in gen.lines(content):
+                    if key == "YouTube-Priority":
+                        self.assertIn(line.split(",")[0], ("DOMAIN", "DOMAIN-SUFFIX"))
+                    if line.startswith("DOMAIN"):
+                        routes.append((gen.domain(*line.split(",")), policy))
+            elif key in gen.PRODUCTS:
                 routes.extend((r, policy) for r in groups[key])
             elif "blackmatrix7/" in url:
                 routes.extend((gen.Rule("DOMAIN-SUFFIX", d), policy) for d in samples.get(key, []))
+                if key in ("Google", "YouTube"):
+                    routes.append((gen.Rule("DOMAIN-KEYWORD", key.lower()), policy))
         for policy, hosts in {"🗣️ 社交媒体": "x.com api.x.com twitter.com pbs.twimg.com",
-                              "🔍 Google": "maps.googleapis.com fonts.gstatic.com",
-                              "Ⓜ️ Microsoft": "www.bing.com", "🎬 流媒体": "www.youtube.com",
-                              AI: "api.githubcopilot.com grok.x.com grok.com gemini.google.com"}.items():
+                              "🔍 Google": "maps.googleapis.com fonts.gstatic.com accounts.google.com "
+                                          "drive.google.com lh3.googleusercontent.com redirector.gvt1.com "
+                                          "redirector.offline-maps.gvt1.com beacons.gvt2.com",
+                              "⏱️ Test": "speed.cloudflare.com speedtest.net other.l.google.com",
+                              "Ⓜ️ Microsoft": "www.bing.com",
+                              "🎬 流媒体": "www.youtube.com music.youtube.com www.youtube.co.jp youtu.be "
+                                          "www.youtube-nocookie.com i.ytimg.com yt3.googleusercontent.com "
+                                          "yt3.ggpht.com rr1---sn-test.googlevideo.com video.google.com "
+                                          "youtube-ui.l.google.com wide-youtube.l.google.com "
+                                          "youtube.googleapis.com youtubei.googleapis.com "
+                                          "youtubeembeddedplayer.googleapis.com youtubeanalytics.googleapis.com "
+                                          "youtubereporting.googleapis.com",
+                              CLAUDE: "api.anthropic.com challenges.cloudflare.com",
+                              AI: "api.githubcopilot.com grok.x.com grok.com gemini.google.com "
+                                  "generativelanguage.googleapis.com aistudio.google.com "
+                                  "notebooklm.google.com chatgpt.com"}.items():
             for host in hosts.split():
                 self.assertEqual(next((p for r, p in routes if r.covers(gen.Rule("DOMAIN", host))),
                                       None), policy, host)
+
+    def test_youtube_ip_priority(self):
+        voice = next(i for i, s in enumerate(INI) if s.endswith("/OpenAI-Voice.list"))
+        google = next(i for i, s in enumerate(INI) if s.endswith("/Google/Google.list"))
+        ranges = ["172.110.32.0/21", "216.73.80.0/20", "2620:120:e000::/40"]
+        for cidr in ranges:
+            kind = "IP-CIDR6" if ":" in cidr else "IP-CIDR"
+            line = f"ruleset=🎬 流媒体,[]{kind},{cidr},no-resolve"
+            self.assertIn(line, INI[voice + 1:google])
 
     def test_manual_groups_and_multiplier_filter(self):
         groups = {}

@@ -9,6 +9,8 @@ on:
     paths:
       - 'list/AI-Extra.list'
       - 'list/Claude-Extra.list'
+      - 'list/YouTube-Priority.list'
+      - 'list/Check.list'
       - 'scripts/**'
       - 'tests/**'
       - 'clash-all-global.ini'

@@ -25,6 +25,12 @@
 
 [Subconverter v0.9.0](https://github.com/tindy2013/subconverter/blob/v0.9.0/src/generator/config/ruleconvert.cpp) 会跳过外部清单里的 `IP-ASN`。INI 额外内联了 `[]IP-ASN,399358,no-resolve`，用该版本转换后只保留一条。支持外部 ASN 的其他转换器可能保留两条同策略规则。ASN 判断依赖内核的 ASN 数据库。[Mihomo 的 no-resolve](https://wiki.metacubex.one/config/rules/#no-resolve) 避免专为 IP 规则触发 DNS 解析，目的 IP 已知时仍可命中。
 
+### YouTube 分流
+
+全局 INI 先匹配 [YouTube 专用域名](list/YouTube-Priority.list)，包括网页、音乐、嵌入播放器、视频 CDN、头像、API 和 `youtube-ui.l.google.com` 等主机。AI 规则之后、Google 规则之前，另将两个 IPv4 和一个 IPv6 的 YouTube 网段交给 `🎬 流媒体`。这些 IP 规则使用 `no-resolve`。
+
+完整的 [YouTube 上游清单](https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Clash/YouTube/YouTube.list) 仍放在 Google 之后，保留 Google 下载和地图对 `gvt1.com`、`gvt2.com` 部分子域的优先权。其他 `l.google.com` 主机仍走 Test。共享的 Google 登录主机、通用 API 和缺少域名的共享 IP 无法仅靠规则区分请求来自哪个应用。
+
 ## iPhone · Quantumult X
 
 1. 备份原配置。打开[片段原文](https://raw.githubusercontent.com/Sheltonieh/clash/refs/heads/main/quantumultx-ai.conf)，把 `[policy]` 下的两行和 `[filter_remote]` 下的六行分别合并进原有同名区段。没有该区段时才复制标题。保留原有节点、DNS、重写、脚本和 MITM 设置。
@@ -37,7 +43,7 @@
 - Claude、Claude Code 与 API 应走 `🟠 Claude`。共享的 `hcaptcha.com` 及子域和精确主机 `challenges.cloudflare.com` 也走该组，会影响其他网站的同一验证请求。若 ChatGPT 验证反复出现，可先让两组共用同一出口排查。WorkOS、Stripe 等只匹配列出的主机。
 - [ChatGPT Voice](https://help.openai.com/en/articles/9247338-network-recommendations-for-chatgpt-errors-on-web-and-apps) 优先 UDP 3478，可回退 TCP 443。分别在家庭 Wi-Fi 和手机蜂窝网络发起语音，查看连接日志中的目标 IP、协议、策略及实际节点，核对 [OpenAI 语音地址](https://openai.com/chatgpt-voice.json)。网段规则不限制端口。
 - Claude 使用官方公布的客户端访问网段与 ASN，暂未取得单独的完整语音 IP 清单。实际通话还需检查 UDP 和直连 IP 日志。内核命中规则不能保证代理链路可转发音频。
-- `grok.x.com` 进入 AI，`x.com` 留给社交媒体。同一主机上的不同 URL 路径无法仅凭域名分开。全局 INI 保留了原有非 AI 规则顺序，`www.youtube.com` 走流媒体，`youtubei.googleapis.com` 和 `*.googlevideo.com` 仍可能走 Google，`youtube-ui.l.google.com` 会先命中 Test。
+- `grok.x.com` 进入 AI，`x.com` 留给社交媒体。同一主机上的不同 URL 路径无法仅凭域名分开。
 
 ## 日常维护
 

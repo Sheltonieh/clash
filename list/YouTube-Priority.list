@@ -1,0 +1,24 @@
+# 网页、音乐、短链接、嵌入播放器与音视频 CDN
+DOMAIN-SUFFIX,youtube.com
+DOMAIN-SUFFIX,youtu.be
+DOMAIN-SUFFIX,yt.be
+DOMAIN-SUFFIX,youtube-nocookie.com
+DOMAIN-SUFFIX,youtube-3rd-party.com
+DOMAIN-SUFFIX,ytimg.com
+DOMAIN-SUFFIX,googlevideo.com
+
+# 仅覆盖 YouTube 使用的 Google 主机，保留其余 l.google.com 的 Test 策略。
+DOMAIN-SUFFIX,wide-youtube.l.google.com
+DOMAIN-SUFFIX,youtube-ui.l.google.com
+DOMAIN-SUFFIX,youtube.l.google.com
+DOMAIN-SUFFIX,video.google.com
+DOMAIN-SUFFIX,youtube.google.com
+DOMAIN,yt3.googleusercontent.com
+DOMAIN,yt3.ggpht.com
+
+# YouTube API、内嵌播放器、分析与报表
+DOMAIN-SUFFIX,youtube.googleapis.com
+DOMAIN-SUFFIX,youtubei.googleapis.com
+DOMAIN-SUFFIX,youtubeembeddedplayer.googleapis.com
+DOMAIN-SUFFIX,youtubeanalytics.googleapis.com
+DOMAIN-SUFFIX,youtubereporting.googleapis.com
