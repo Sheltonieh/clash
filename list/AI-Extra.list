@@ -1,0 +1,28 @@
+[OpenAI]
+# 登录和认证
+DOMAIN,cdn.workos.com
+DOMAIN,setup.workos.com
+DOMAIN,forwarder.workos.com
+DOMAIN,frontend-apps-multi-region.workos.com
+DOMAIN,images.workoscdn.com
+DOMAIN,workos.imgix.net
+# 支付和兼容性
+DOMAIN,js.stripe.com
+DOMAIN,api.stripe.com
+DOMAIN,client-api.arkoselabs.com
+DOMAIN,events.statsigapi.net
+
+[Gemini]
+DOMAIN,gemini-pa.googleapis.com
+DOMAIN,aistudio-pa.clients6.google.com
+
+[AI-Other]
+DOMAIN-SUFFIX,genspark.ai
+DOMAIN-SUFFIX,skywork.ai
+DOMAIN-SUFFIX,metademolab.com
+DOMAIN,copilot.github.com
+
+[Exclude]
+# 可选。移除被下列条件完整覆盖的上游域名规则，让后续业务组接管。
+# DOMAIN-SUFFIX,huggingface.co
+# DOMAIN-SUFFIX,hf.co

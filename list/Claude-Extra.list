@@ -1,0 +1,10 @@
+# Claude 共享登录验证，其他网站使用相同主机时也走 Claude。
+DOMAIN-SUFFIX,hcaptcha.com
+DOMAIN,challenges.cloudflare.com
+
+# Anthropic 公布的入站地址（用户访问 Claude），不要加入其出站地址。
+# https://platform.claude.com/docs/en/api/ip-addresses#inbound-ip-addresses
+IP-CIDR,160.79.104.0/23,no-resolve
+IP-CIDR,153.61.224.0/22,no-resolve
+IP-CIDR6,2607:6bc0::/48,no-resolve
+IP-ASN,399358,no-resolve
