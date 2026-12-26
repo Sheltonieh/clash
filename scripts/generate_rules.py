@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build all six AI lists for both clients. Requires Python 3.9+ and curl."""
+"""Build AI and YouTube rules for both clients. Requires Python 3.9+ and curl."""
 import argparse
 import ipaddress
 import re
@@ -19,11 +19,16 @@ PRODUCTS = {
 }
 SOURCES = {key: META + slug + ".list" for key, slug in PRODUCTS.items()}
 SOURCES["OpenAI-Voice"] = "https://ruleset.skk.moe/Clash/ip/ai.txt"
+SOURCES["YouTube"] = ("https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/"
+                      "refs/heads/master/rule/Clash/YouTube/YouTube.list")
 # Bootstrap sanity limits; existing outputs also provide a relative size check.
-MIN_SOURCE = {"Claude": 8, "OpenAI": 10, "Gemini": 20, "AI-Other": 80, "OpenAI-Voice": 100}
+MIN_SOURCE = {"Claude": 8, "OpenAI": 10, "Gemini": 20, "AI-Other": 80, "OpenAI-Voice": 100,
+              "YouTube": 100}
 CLAUDE, AI = "🟠 Claude", "✨ AI"
 POLICIES = {key: CLAUDE if key.startswith("Claude") else AI
             for key in (*PRODUCTS, "Claude-IP", "OpenAI-Voice")}
+YOUTUBE = ("YouTube-Priority", "YouTube-IP", "YouTube")
+POLICIES.update(dict.fromkeys(YOUTUBE, "🎬 流媒体"))
 QX = {"DOMAIN": "host", "DOMAIN-SUFFIX": "host-suffix", "DOMAIN-KEYWORD": "host-keyword",
       "IP-CIDR": "ip-cidr", "IP-CIDR6": "ip6-cidr", "IP-ASN": "ip-asn"}
 BLOCKED = set("""
@@ -103,12 +108,28 @@ def ip_rule(line):
     return Rule(kind, str(net))
 
 
+def youtube_rule(line):
+    if line.startswith(("IP-CIDR,", "IP-CIDR6,")):
+        return ip_rule(line)
+    if line.count(",") != 1:
+        raise ValueError(f"invalid YouTube rule: {line}")
+    kind, value = map(str.strip, line.split(","))
+    # The upstream explicitly lists the .youtube top-level domain.
+    if (kind, value) == ("DOMAIN-SUFFIX", "youtube"):
+        return Rule(kind, value)
+    if kind == "DOMAIN-KEYWORD" and value != "youtube":
+        raise ValueError(f"unexpected YouTube keyword: {value}")
+    return domain(kind, value)
+
+
 def parse_source(key, text):
     rules = set()
     count = 0
     for i, line in lines(text):
         try:
-            if key == "OpenAI-Voice":
+            if key == "YouTube":
+                rule = youtube_rule(line)
+            elif key == "OpenAI-Voice":
                 rule = ip_rule(line)
             elif line.startswith("+."):
                 rule = domain("DOMAIN-SUFFIX", line[2:])
@@ -119,10 +140,10 @@ def parse_source(key, text):
             raise ValueError(f"{key} upstream line {i}: {error}") from error
         rules.add(rule)
         count += 1
-    if key == "OpenAI-Voice":
-        size = re.search(r"(?m)^# Size:\s*(\d+)\s*$", text)
+    if key in ("OpenAI-Voice", "YouTube"):
+        size = re.search(r"(?m)^# (?:Size|TOTAL):\s*(\d+)\s*$", text)
         if size and int(size[1]) != count:
-            raise ValueError(f"Sukka announced {size[1]} entries, received {count}")
+            raise ValueError(f"{key} announced {size[1]} entries, received {count}")
     if not MIN_SOURCE[key] <= len(rules) <= 10000:
         raise ValueError(f"{key} unexpected upstream size: {len(rules)}")
     return rules
@@ -146,7 +167,39 @@ def extras(directory):
                     groups[section].add(domain(kind, value))
             except ValueError as error:
                 raise ValueError(f"{file}:{i}: {error}") from error
+    priority = (directory / "YouTube-Priority.list").read_text(encoding="utf-8-sig")
+    groups["YouTube-Priority"] = {youtube_rule(line) for _, line in lines(priority)}
     return groups
+
+
+def youtube_groups(upstream, priority, ai):
+    # Keep the three precedence levels separate. Never promote shared CDN
+    # suffixes or a substring keyword ahead of Google, Test and AI.
+    shared = {"gvt1.com", "gvt2.com", "ggpht.com", "ggpht.cn"}
+    protected = (BLOCKED - {"youtube.com"}) | {
+        "l.google.com", "maps.googleapis.com", "fonts.gstatic.com", "lh3.googleusercontent.com",
+        "speed.cloudflare.com", "speedtest.net", "accounts.google.com",
+    }
+    if not priority or any(r.kind not in ("DOMAIN", "DOMAIN-SUFFIX") or r.value in shared
+                           for r in priority):
+        raise ValueError("invalid YouTube priority domains")
+    ips = {r for r in upstream if r.kind in ("IP-CIDR", "IP-CIDR6")}
+    other = upstream - ips
+    ai_domains = set().union(*(ai[key] for key in PRODUCTS))
+    for r in priority | other:
+        if (r.kind not in ("DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD")
+                or any(r.covers(Rule("DOMAIN", h)) for h in protected)
+                or any(r.covers(x) or x.covers(r) for x in ai_domains)):
+            raise ValueError(f"YouTube domain conflict: {r}")
+    ai_nets = [ipaddress.ip_network(r.value) for key in ("Claude-IP", "OpenAI-Voice")
+               for r in ai[key] if r.kind != "IP-ASN"]
+    for r in ips:
+        net = ipaddress.ip_network(r.value)
+        if any(net.version == n.version and net.overlaps(n) for n in ai_nets):
+            raise ValueError(f"YouTube network overlaps AI: {net}")
+    # A priority host does not replace a broader fallback suffix.
+    fallback = {r for r in other if not any(p.covers(r) for p in priority)}
+    return {"YouTube-Priority": priority, "YouTube-IP": ips, "YouTube": fallback}
 
 
 def classify(sources, local):
@@ -200,6 +253,7 @@ def classify(sources, local):
     for version, kind in ((4, "IP-CIDR"), (6, "IP-CIDR6")):
         for net in ipaddress.collapse_addresses(n for n in voice if n.version == version):
             result["OpenAI-Voice"].add(ip_rule(f"{kind},{net}"))
+    result.update(youtube_groups(sources["YouTube"], local["YouTube-Priority"], result))
     return result
 
 
@@ -210,7 +264,12 @@ def render(groups):
             raise ValueError(f"{key} would be empty")
         rules = sorted(groups[key])
         header = ["# Generated by scripts/generate_rules.py. Do not edit."]
-        if key in PRODUCTS:
+        if key == "YouTube-Priority":
+            header.append("# Source: list/YouTube-Priority.list | before Test and Google")
+        elif key in ("YouTube", "YouTube-IP"):
+            header.append("# Source: " + SOURCES["YouTube"])
+            header.append("# After AI, before Google" if key == "YouTube-IP" else "# After Google and Test")
+        elif key in PRODUCTS:
             header.append("# Source: " + SOURCES[key] + " + local overrides")
         elif key == "Claude-IP":
             header.append("# https://platform.claude.com/docs/en/api/ip-addresses + AS399358")
@@ -239,7 +298,7 @@ def publish(directory, outputs, check=False):
     if check and changes:
         raise ValueError("outdated files: " + ", ".join(map(str, changes)))
     if not changes:
-        print("All 12 outputs are up to date.")
+        print(f"All {len(outputs)} outputs are up to date.")
         return
     # No output changes until every input and size check has passed.
     directory.mkdir(parents=True, exist_ok=True)

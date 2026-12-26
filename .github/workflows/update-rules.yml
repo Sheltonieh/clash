@@ -1,4 +1,4 @@
-name: Update AI rules
+name: Update AI and YouTube rules
 
 on:
   schedule:
@@ -15,6 +15,7 @@ on:
       - 'tests/**'
       - 'clash-all-global.ini'
       - 'quantumultx-ai.conf'
+      - 'quantumultx-youtube.conf'
       - '.github/workflows/update-rules.yml'
 
 permissions:
@@ -47,5 +48,5 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "同步 AI 双端规则"
+          git commit -m "同步 AI 与 YouTube 双端规则"
           git push origin HEAD:main

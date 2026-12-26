@@ -13,10 +13,14 @@ BASE = "https://raw.githubusercontent.com/Sheltonieh/clash/refs/heads/main/rules
 CLAUDE, AI = "🟠 Claude", "✨ AI"
 EXPECTED = {"Claude": CLAUDE, "OpenAI": AI, "Gemini": AI, "AI-Other": AI,
             "Claude-IP": CLAUDE, "OpenAI-Voice": AI}
+MEDIA = "🎬 流媒体"
+YOUTUBE = ("YouTube-Priority", "YouTube-IP", "YouTube")
+ALL_LISTS = {**EXPECTED, **dict.fromkeys(YOUTUBE, MEDIA)}
 TYPES = {"DOMAIN": "host", "DOMAIN-SUFFIX": "host-suffix", "DOMAIN-KEYWORD": "host-keyword",
          "IP-CIDR": "ip-cidr", "IP-CIDR6": "ip6-cidr", "IP-ASN": "ip-asn"}
 INI = (ROOT / "clash-all-global.ini").read_text(encoding="utf-8").splitlines()
 QX = (ROOT / "quantumultx-ai.conf").read_text(encoding="utf-8").splitlines()
+QX_YOUTUBE = (ROOT / "quantumultx-youtube.conf").read_text(encoding="utf-8").splitlines()
 
 
 def read_rules(client, key):
@@ -27,13 +31,13 @@ def read_rules(client, key):
 
 def load_groups():
     return {key: {gen.Rule(*line.split(",")[:2]) for line in read_rules("clash", key)}
-            for key in EXPECTED}
+            for key in ALL_LISTS}
 
 
 class Outputs(unittest.TestCase):
     def test_formats_and_parity(self):
         seen = set()
-        for key, policy in EXPECTED.items():
+        for key, policy in ALL_LISTS.items():
             with self.subTest(key=key):
                 rows = read_rules("clash", key)
                 self.assertTrue(rows)
@@ -42,7 +46,11 @@ class Outputs(unittest.TestCase):
                     kind, value, *args = line.split(",")
                     self.assertNotIn((kind, value), seen)
                     seen.add((kind, value))
-                    if key in gen.PRODUCTS:
+                    if key in ("YouTube-Priority", "YouTube"):
+                        self.assertEqual(args, [])
+                        self.assertIn(kind, ("DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD"))
+                        self.assertEqual(gen.youtube_rule(line), (kind, value))
+                    elif key in gen.PRODUCTS:
                         self.assertEqual(args, [])
                         self.assertEqual(gen.domain(kind, value), (kind, value))
                     else:
@@ -100,9 +108,7 @@ class Outputs(unittest.TestCase):
                    "Microsoft": ["bing.com", "microsoft.com"],
                    "Google": ["googleapis.com", "google.com", "gstatic.com", "googleusercontent.com",
                               "redirector.gvt1.com", "redirector.offline-maps.gvt1.com", "beacons.gvt2.com"],
-                   "GitHub": ["githubcopilot.com", "github.com"],
-                   "YouTube": ["youtube.com", "youtube.co.jp", "googlevideo.com", "ytimg.com",
-                               "gvt1.com", "gvt2.com", "ggpht.com", "youtubei.googleapis.com"]}
+                   "GitHub": ["githubcopilot.com", "github.com"]}
         groups = load_groups()
         routes = []
         for s in INI:
@@ -110,18 +116,16 @@ class Outputs(unittest.TestCase):
                 continue
             policy, url = s[8:].split(",", 1)
             key = Path(url).stem
-            if key in ("Check", "YouTube-Priority"):
-                content = (ROOT / "list" / (key + ".list")).read_text(encoding="utf-8")
+            if key == "Check":
+                content = (ROOT / "list/Check.list").read_text(encoding="utf-8")
                 for _, line in gen.lines(content):
-                    if key == "YouTube-Priority":
-                        self.assertIn(line.split(",")[0], ("DOMAIN", "DOMAIN-SUFFIX"))
                     if line.startswith("DOMAIN"):
                         routes.append((gen.domain(*line.split(",")), policy))
-            elif key in gen.PRODUCTS:
+            elif key in gen.PRODUCTS or key in ("YouTube-Priority", "YouTube"):
                 routes.extend((r, policy) for r in groups[key])
             elif "blackmatrix7/" in url:
                 routes.extend((gen.Rule("DOMAIN-SUFFIX", d), policy) for d in samples.get(key, []))
-                if key in ("Google", "YouTube"):
+                if key == "Google":
                     routes.append((gen.Rule("DOMAIN-KEYWORD", key.lower()), policy))
         for policy, hosts in {"🗣️ 社交媒体": "x.com api.x.com twitter.com pbs.twimg.com",
                               "🔍 Google": "maps.googleapis.com fonts.gstatic.com accounts.google.com "
@@ -144,14 +148,42 @@ class Outputs(unittest.TestCase):
                 self.assertEqual(next((p for r, p in routes if r.covers(gen.Rule("DOMAIN", host))),
                                       None), policy, host)
 
-    def test_youtube_ip_priority(self):
+    def test_youtube_config_order(self):
+        self.assertTrue(any(s.startswith(f"static={MEDIA},") for s in QX_YOUTUBE))
+        remote = [s for s in QX_YOUTUBE if s.startswith("https:")]
+        self.assertEqual(len(remote), len(YOUTUBE))
+        refs = [s for s in INI if s.startswith("ruleset=") and "YouTube" in s]
+        self.assertEqual(refs, [f"ruleset={MEDIA},{BASE}clash/{k}.list" for k in YOUTUBE])
+        for key, line in zip(YOUTUBE, remote):
+            self.assertEqual(line.split(", "), [f"{BASE}quantumultx/{key}.list", f"tag={key}",
+                             f"force-policy={MEDIA}", "update-interval=86400",
+                             "opt-parser=false", "enabled=true"])
+        check = next(i for i, s in enumerate(INI) if s.endswith("/Check.list"))
         voice = next(i for i, s in enumerate(INI) if s.endswith("/OpenAI-Voice.list"))
         google = next(i for i, s in enumerate(INI) if s.endswith("/Google/Google.list"))
-        ranges = ["172.110.32.0/21", "216.73.80.0/20", "2620:120:e000::/40"]
-        for cidr in ranges:
-            kind = "IP-CIDR6" if ":" in cidr else "IP-CIDR"
-            line = f"ruleset=🎬 流媒体,[]{kind},{cidr},no-resolve"
-            self.assertIn(line, INI[voice + 1:google])
+        self.assertLess(INI.index(refs[0]), check)
+        self.assertIn(refs[1], INI[voice + 1:google])
+        self.assertGreater(INI.index(refs[2]), google)
+
+    def test_youtube_partition(self):
+        groups = load_groups()
+        priority, ips, fallback = (groups[k] for k in YOUTUBE)
+        self.assertEqual(priority, gen.extras(ROOT / "list")["YouTube-Priority"])
+        self.assertTrue(all(r.kind in ("DOMAIN", "DOMAIN-SUFFIX") for r in priority))
+        self.assertFalse(any(p.covers(r) for p in priority for r in fallback))
+        self.assertIn(("DOMAIN", "yt3.googleusercontent.com"), priority)
+        for host in ("youtube-ui.l.google.com", "wide-youtube.l.google.com", "googlevideo.com",
+                     "youtubei.googleapis.com", "youtubeembeddedplayer.googleapis.com"):
+            self.assertIn(("DOMAIN-SUFFIX", host), priority)
+        for host in ("redirector.gvt1.com", "beacons.gvt2.com", "other.l.google.com",
+                     "lh3.googleusercontent.com", "maps.googleapis.com", "gemini.google.com"):
+            self.assertFalse(any(r.covers(gen.Rule("DOMAIN", host)) for r in priority), host)
+        self.assertIn(("DOMAIN-SUFFIX", "youtube.co.jp"), fallback)
+        self.assertTrue({("IP-CIDR", "172.110.32.0/21"), ("IP-CIDR", "216.73.80.0/20"),
+                         ("IP-CIDR6", "2620:120:e000::/40")} <= ips)
+        for r in ips:
+            self.assertIn(r.kind, ("IP-CIDR", "IP-CIDR6"))
+            self.assertNotIn(ipaddress.ip_address("199.16.158.1"), ipaddress.ip_network(r.value))
 
     def test_manual_groups_and_multiplier_filter(self):
         groups = {}
@@ -204,6 +236,22 @@ class Generator(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "announced"):
             gen.parse_source("OpenAI-Voice", "# Size: 500\nIP-ASN,399358")
 
+    def test_youtube_upstream_validation(self):
+        for line in ("DOMAIN-SUFFIX,com", "DOMAIN,foo.org,DIRECT", "DOMAIN-KEYWORD,google",
+                     "IP-ASN,399358", "IP-CIDR6,4.4.4.4/32", "IP-CIDR,0.0.0.0/0"):
+            with self.assertRaises(ValueError):
+                gen.youtube_rule(line)
+        with self.assertRaisesRegex(ValueError, "announced"):
+            gen.parse_source("YouTube", "# TOTAL: 200\nDOMAIN-SUFFIX,youtube")
+        groups = load_groups()
+        priority = groups["YouTube-Priority"]
+        for line in ("DOMAIN-SUFFIX,googleapis.com", "DOMAIN-SUFFIX,claude.ai",
+                     "DOMAIN,api.openai.com", "IP-CIDR,160.79.104.0/23"):
+            with self.assertRaises(ValueError):
+                gen.youtube_groups({gen.youtube_rule(line)}, priority, groups)
+        with self.assertRaises(ValueError):
+            gen.youtube_groups(set(), priority | {gen.Rule("DOMAIN-SUFFIX", "gvt1.com")}, groups)
+
     def test_download_failure_never_publishes(self):
         with patch("sys.argv", ["generate_rules.py"]), \
                 patch.object(gen, "fetch", side_effect=TimeoutError), \
@@ -216,6 +264,7 @@ class Generator(unittest.TestCase):
         groups = load_groups()
         local = gen.extras(ROOT / "list")
         sources = {k: groups[k].copy() for k in gen.SOURCES}
+        sources["YouTube"].update(groups["YouTube-IP"], groups["YouTube-Priority"])
         sources["AI-Other"].update(groups["Claude"])
         sources["AI-Other"].add(gen.Rule("DOMAIN", "api.anthropic.com"))
         sources["OpenAI-Voice"].add(gen.Rule("IP-ASN", "399358"))
