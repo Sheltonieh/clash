@@ -107,6 +107,22 @@ Claude 的 IP 段在本地按官方 **Inbound** 部分维护，不抓取易变�
 
 [GitHub Actions](.github/workflows/update-rules.yml) 每天计划在台北时间 04:17 执行，实际开始时间可能有延迟。修改补充文件、生成器、测试、配置或工作流并推送至 `main` 也会触发。在 Actions → Update OpenClash and Quantumult X rules → Run workflow 选择 `main` 可手动重试。
 
+每次运行都要按顺序通过以下检查，即使上游内容没有变化也会执行。
+
+1. [Python 单元测试](tests/test_rules.py)检查源数据、双端格式、映射和规则顺序。
+2. [转换验证](tests/check_mihomo.py)在临时目录中将 INI 的订阅地址指向本次生成的本地清单，以模拟节点运行 Subconverter v0.9.0。逐条比对 YAML 中的规则、顺序、策略和参数，检查分组类型、倍率过滤以及 Claude AS399358 恰好出现一次。
+3. Mihomo v1.19.36 先用 `-t` 校验完整 YAML，再使用同一份规则在本机回环端口运行 [100 个测试用例](tests/mihomo_cases.csv)。测试将所有策略组出口设为 REJECT，按协议、目标地址和端口核对 78 个 TCP 和 22 个 UDP 请求的命中日志。缺少日志、策略不符或用例数量异常都会失败。此项验证路由选择，不验证真实节点、语音质量或 iPhone 客户端。
+
+只有前面所有步骤成功，工作流才会提交并推送双端生成结果。任何步骤失败都会保留上次自动发布的版本。请在 `list/` 或生成脚本中修改规则，直接推送到 `main` 的文件在工作流运行前就已经公开。
+
+在 Linux x86-64 上可用以下命令复现转换与内核测试。需要 Python 3.9+、venv 和 curl。[安装脚本](scripts/install-test-tools.sh)校验两个工具的固定 SHA-256，按上游校验文件验证 GeoIP 和 ASN 数据库，并在独立虚拟环境安装 PyYAML。升级工具时需同时更新版本和校验值。
+
+```sh
+tools="$(mktemp -d)/routing-tools"
+bash scripts/install-test-tools.sh "$tools"
+"$tools/venv/bin/python" -B tests/check_mihomo.py "$tools"
+```
+
 上游下载失败、数据为空、格式异常、网段冲突、未识别的 ASN、过宽的公共域名或关键服务丢失时停止更新。脚本检查上游最低数量及输出数量相对前一版的变化，超出原数量的 65%–175% 范围会中止。先查 Actions 日志和上游变动，确认合理后再调整校验。测试通过后仅提交有变化的生成文件，两个平台共用一个提交。全局 INI 的策略组及其后的内容原样保留，前面的规则区和 Quantumult X 全局片段由生成器管理。生成目录的变更不会递归触发。不要在此公开仓库存放订阅链接、密钥或带节点凭据的 YAML。
 
 在仓库根目录使用 Python 3.9+ 和 curl 执行以下命令。
