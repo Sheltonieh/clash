@@ -12,7 +12,6 @@ import subprocess
 import tempfile
 import time
 from collections import Counter
-from contextlib import ExitStack
 from pathlib import Path
 
 import yaml
@@ -157,26 +156,25 @@ def request(sock, command, destination):
     return struct.unpack("!H", receive(sock, 2))[0]
 
 
-def probe(port, cases):
-    def connect():
-        return socket.create_connection((LOOPBACK, port), timeout=3)
-
-    with ExitStack() as stack:
-        control = stack.enter_context(connect())
-        udp_port = request(control, 3, address("0.0.0.0", 0))
-        for protocol, host, target_port in cases:
-            destination = address(host, target_port)
-            if protocol == "UDP":
-                # Keep distinct source ports until all datagrams have been sent.
-                sock = stack.enter_context(socket.socket(type=socket.SOCK_DGRAM))
-                sock.sendto(b"\x00\x00\x00" + destination + b"test", (LOOPBACK, udp_port))
-            else:
-                with connect() as sock:
-                    request(sock, 1, destination)
-                    sock.sendall(b"test")
-
-
 HIT = re.compile(r"\[(TCP|UDP)\] \S+ --> (\[[^\]]+\]|[^ :]+):(\d+) match .+? using (.+?)\[REJECT\]")
+
+
+def wait_for_hit(proc, log, key, expected):
+    deadline = time.monotonic() + 5
+    while proc.poll() is None and time.monotonic() < deadline:
+        line = log.readline()
+        if not line:
+            time.sleep(0.01)
+            continue
+        hit = HIT.search(line)
+        if not hit:
+            continue
+        protocol, host, dest, policy = hit.groups()
+        actual = protocol, host.strip("[]"), int(dest)
+        if actual != key or policy != expected:
+            raise ValueError(f"Expected {key} using {expected!r}, got {actual} using {policy!r}")
+        return
+    raise RuntimeError(f"No routing result for {key} (Mihomo exit code: {proc.poll()})")
 
 
 def verify_routes(proc, port, log, cases):
@@ -185,24 +183,27 @@ def verify_routes(proc, port, log, cases):
         if proc.poll() is not None or time.monotonic() > deadline:
             raise RuntimeError("Mihomo listener failed to start")
         time.sleep(0.05)
-    probe(port, cases)
-    # Wait for asynchronous UDP log entries instead of assuming a fixed delay.
-    deadline = time.monotonic() + 10
-    while True:
-        if proc.poll() is not None:
-            raise RuntimeError("Mihomo stopped during routing tests")
-        missing = cases.copy()
-        for protocol, host, dest, policy in HIT.findall(log.read_text(encoding="utf-8", errors="replace")):
-            key = protocol, host.strip("[]"), int(dest)
-            if cases.get(key) != policy:
-                raise ValueError(f"{key}: expected {cases.get(key)!r}, got {policy!r}")
-            missing.pop(key, None)
-        if not missing:
-            print("Mihomo passed all 100 routing cases (78 TCP, 22 UDP).")
-            return
-        if time.monotonic() > deadline:
-            raise RuntimeError(f"No routing result for {len(missing)} cases: {list(missing)[:5]}")
-        time.sleep(0.05)
+
+    def connect():
+        return socket.create_connection((LOOPBACK, port), timeout=3)
+
+    # A SOCKS acknowledgement can precede routing. Keep each client socket
+    # alive until its exact decision is logged, including the first connection.
+    with connect() as control, log.open(encoding="utf-8") as events:
+        udp_port = request(control, 3, address("0.0.0.0", 0))
+        for key, expected in cases.items():
+            protocol, host, target_port = key
+            destination = address(host, target_port)
+            if protocol == "UDP":
+                with socket.socket(type=socket.SOCK_DGRAM) as sock:
+                    sock.sendto(b"\x00\x00\x00" + destination + b"test", (LOOPBACK, udp_port))
+                    wait_for_hit(proc, events, key, expected)
+            else:
+                with connect() as sock:
+                    request(sock, 1, destination)
+                    sock.sendall(b"test")
+                    wait_for_hit(proc, events, key, expected)
+    print("Mihomo passed all 100 routing cases (78 TCP, 22 UDP).")
 
 
 def simulate(command, work, config, cases):
@@ -222,7 +223,7 @@ def simulate(command, work, config, cases):
         try:
             verify_routes(proc, port, log, cases)
         except Exception:
-            print(log.read_text(encoding="utf-8", errors="replace")[-1500:])
+            print(log.read_text(encoding="utf-8", errors="replace")[-3000:])
             raise
         finally:
             if proc.poll() is None:
