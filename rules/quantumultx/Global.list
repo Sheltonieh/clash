@@ -139,6 +139,7 @@ host-suffix, gemini.google.com, AI
 host-suffix, gemini.gstatic.com, AI
 host-suffix, gemma.ai, AI
 host-suffix, generativeai.google, AI
+host-suffix, google.ai, AI
 host-suffix, jules.google, AI
 host-suffix, jules.google.com, AI
 host-suffix, labs.google, AI
@@ -2164,6 +2165,7 @@ host-suffix, yogify.com, Game
 host-suffix, yoshisnewisland.com, Game
 host-suffix, yourfantasybeginsnow.com, Game
 # Streaming
+host, d1mgq2hv32qvw2.cloudfront.net, 流媒体
 host, disney.my.sentry.io, 流媒体
 host, disneyplus.com.ssl.sc.omtrdc.net, 流媒体
 host, espn.hb.omtrdc.net, 流媒体
@@ -4034,6 +4036,7 @@ host-suffix, azurecosmosdb.info, Microsoft
 host-suffix, azurecosmosdb.net, Microsoft
 host-suffix, azurecr-test.cn, Microsoft
 host-suffix, azurecr.cn, Microsoft
+host-suffix, azurecr.io, Microsoft
 host-suffix, azuredatabricks.net, Microsoft
 host-suffix, azuredevopslaunch.com, Microsoft
 host-suffix, azuredigitaltwin.com, Microsoft
@@ -4147,6 +4150,7 @@ host-suffix, ie9.com, Microsoft
 host-suffix, imaginecup.pl, Microsoft
 host-suffix, ingads.com, Microsoft
 host-suffix, insiderdevtour.com, Microsoft
+host-suffix, int-azure-api.net, Microsoft
 host-suffix, internetexplorer.co, Microsoft
 host-suffix, internetexplorer.com, Microsoft
 host-suffix, intunewiki.com, Microsoft
@@ -4479,6 +4483,7 @@ host-suffix, wbd.ms, Microsoft
 host-suffix, what-fan.net, Microsoft
 host-suffix, windows, Microsoft
 host-suffix, windows-int.net, Microsoft
+host-suffix, windows-ppe.net, Microsoft
 host-suffix, windows.com, Microsoft
 host-suffix, windows.net, Microsoft
 host-suffix, windows.nl, Microsoft
@@ -7930,6 +7935,11 @@ host-suffix, allawntech.com, 国内
 host-suffix, allday.work, 国内
 host-suffix, allhistory.com, 国内
 host-suffix, alloyteam.com, 国内
+host-suffix, allsaints.group, 国内
+host-suffix, allsaints.site, 国内
+host-suffix, allsaints.tv, 国内
+host-suffix, allsaintsm.com, 国内
+host-suffix, allsaintsmusic.com, 国内
 host-suffix, allwinnertech.com, 国内
 host-suffix, allyes.com, 国内
 host-suffix, alookweb.com, 国内
@@ -8010,6 +8020,9 @@ host-suffix, askdiandian.com, 国内
 host-suffix, asklib.com, 国内
 host-suffix, asklink.com, 国内
 host-suffix, asktug.com, 国内
+host-suffix, asofme.com, 国内
+host-suffix, asofone.com, 国内
+host-suffix, asofone.xyz, 国内
 host-suffix, astral-vector.com, 国内
 host-suffix, atatech.org, 国内
 host-suffix, atianqi.com, 国内
@@ -8052,6 +8065,7 @@ host-suffix, baiduapp.com, 国内
 host-suffix, baidubce.com, 国内
 host-suffix, baiducontent.com, 国内
 host-suffix, baidufree.com, 国内
+host-suffix, baiduyijian.com, 国内
 host-suffix, baiduyuncdn.com, 国内
 host-suffix, baiduyuncdn.net, 国内
 host-suffix, baifae.com, 国内
@@ -8098,6 +8112,7 @@ host-suffix, bbbcdns.com, 国内
 host-suffix, bblmw.com, 国内
 host-suffix, bce-cdn.com, 国内
 host-suffix, bce-cdn.net, 国内
+host-suffix, bcehost.com, 国内
 host-suffix, bcelive.com, 国内
 host-suffix, bcfmglobal.com, 国内
 host-suffix, bcvbw.com, 国内
@@ -8427,6 +8442,7 @@ host-suffix, cczq.com, 国内
 host-suffix, cczq.net, 国内
 host-suffix, cd120.com, 国内
 host-suffix, cd120.info, 国内
+host-suffix, cddyjy.com, 国内
 host-suffix, cdkeynogap.com, 国内
 host-suffix, cdn20.com, 国内
 host-suffix, cdn30.org, 国内
@@ -8527,6 +8543,7 @@ host-suffix, cfund108.com, 国内
 host-suffix, cfzq.com, 国内
 host-suffix, cg3da.com, 国内
 host-suffix, cgames.com, 国内
+host-suffix, cgsan.com, 国内
 host-suffix, cgws.com, 国内
 host-suffix, cgyouxi.com, 国内
 host-suffix, ch.com, 国内
@@ -8935,6 +8952,7 @@ host-suffix, cyctapp.com, 国内
 host-suffix, cydiabc.top, 国内
 host-suffix, cyol.com, 国内
 host-suffix, cyol.net, 国内
+host-suffix, cysuo.com, 国内
 host-suffix, cyts.com, 国内
 host-suffix, cztv.com, 国内
 host-suffix, cztvcdn.com, 国内
@@ -9133,6 +9151,7 @@ host-suffix, doticloud.com, 国内
 host-suffix, douban.fm, 国内
 host-suffix, doubao-dev.com, 国内
 host-suffix, doubao.com, 国内
+host-suffix, doubao.link, 国内
 host-suffix, doubaoapps.com, 国内
 host-suffix, doubaocdn.com, 国内
 host-suffix, doubo03.com, 国内
@@ -10483,6 +10502,7 @@ host-suffix, kcbebank.com, 国内
 host-suffix, kcdnvip.com, 国内
 host-suffix, kcttpa.com, 国内
 host-suffix, kd100.com, 国内
+host-suffix, kdgalaxy.com, 国内
 host-suffix, kdslife.com, 国内
 host-suffix, ke.com, 国内
 host-suffix, keboyunxiao.com, 国内
@@ -11451,6 +11471,7 @@ host-suffix, qiantucdn.com, 国内
 host-suffix, qianuni.com, 国内
 host-suffix, qianwen.com, 国内
 host-suffix, qianwenai.com, 国内
+host-suffix, qianwenaiapi.com, 国内
 host-suffix, qianxin.com, 国内
 host-suffix, qianxincdn.com, 国内
 host-suffix, qianxuecloud.com, 国内
@@ -12048,6 +12069,7 @@ host-suffix, tencentcloud.com, 国内
 host-suffix, tencentcloudapi.com, 国内
 host-suffix, tencentcloudclub.com, 国内
 host-suffix, tencentcloudcr.com, 国内
+host-suffix, tencentcloudmaas.com, 国内
 host-suffix, tencentcloudmarket.com, 国内
 host-suffix, tencentcloudns.com, 国内
 host-suffix, tencentcloudsec.com, 国内
@@ -12063,6 +12085,7 @@ host-suffix, tencenteiam.com, 国内
 host-suffix, tencentelasticsearch.com, 国内
 host-suffix, tencentid.com, 国内
 host-suffix, tencentidentity.com, 国内
+host-suffix, tencentmaas.com, 国内
 host-suffix, tencentmiying.com, 国内
 host-suffix, tencentmusic.com, 国内
 host-suffix, tencentproxy.com, 国内
@@ -12978,6 +13001,7 @@ host-suffix, yingxiong.com, 国内
 host-suffix, yingyonghui.com, 国内
 host-suffix, yinhang123.net, 国内
 host-suffix, yinzhaowang.com, 国内
+host-suffix, yiqiaigc.com, 国内
 host-suffix, yiqianbao.com, 国内
 host-suffix, yiqifa.com, 国内
 host-suffix, yiqifa.org, 国内
@@ -13255,6 +13279,7 @@ host-suffix, zjjslawyer.com, 国内
 host-suffix, zjshulong.com, 国内
 host-suffix, zjstv.com, 国内
 host-suffix, zjxhedu.com, 国内
+host-suffix, zjxingyun.xin, 国内
 host-suffix, zjzs.net, 国内
 host-suffix, zjzsa.com, 国内
 host-suffix, zllinks.com, 国内

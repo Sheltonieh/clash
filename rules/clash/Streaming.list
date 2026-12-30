@@ -2,6 +2,7 @@
 # Source: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/classical/disney.list
 # Source: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/classical/netflix.list
 # Source: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/classical/hbo.list
+DOMAIN,d1mgq2hv32qvw2.cloudfront.net
 DOMAIN,disney.my.sentry.io
 DOMAIN,disneyplus.com.ssl.sc.omtrdc.net
 DOMAIN,espn.hb.omtrdc.net

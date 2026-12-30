@@ -98,6 +98,7 @@ host-suffix, azurecosmosdb.info, Ⓜ️ Microsoft
 host-suffix, azurecosmosdb.net, Ⓜ️ Microsoft
 host-suffix, azurecr-test.cn, Ⓜ️ Microsoft
 host-suffix, azurecr.cn, Ⓜ️ Microsoft
+host-suffix, azurecr.io, Ⓜ️ Microsoft
 host-suffix, azuredatabricks.net, Ⓜ️ Microsoft
 host-suffix, azuredevopslaunch.com, Ⓜ️ Microsoft
 host-suffix, azuredigitaltwin.com, Ⓜ️ Microsoft
@@ -211,6 +212,7 @@ host-suffix, ie9.com, Ⓜ️ Microsoft
 host-suffix, imaginecup.pl, Ⓜ️ Microsoft
 host-suffix, ingads.com, Ⓜ️ Microsoft
 host-suffix, insiderdevtour.com, Ⓜ️ Microsoft
+host-suffix, int-azure-api.net, Ⓜ️ Microsoft
 host-suffix, internetexplorer.co, Ⓜ️ Microsoft
 host-suffix, internetexplorer.com, Ⓜ️ Microsoft
 host-suffix, intunewiki.com, Ⓜ️ Microsoft
@@ -543,6 +545,7 @@ host-suffix, wbd.ms, Ⓜ️ Microsoft
 host-suffix, what-fan.net, Ⓜ️ Microsoft
 host-suffix, windows, Ⓜ️ Microsoft
 host-suffix, windows-int.net, Ⓜ️ Microsoft
+host-suffix, windows-ppe.net, Ⓜ️ Microsoft
 host-suffix, windows.com, Ⓜ️ Microsoft
 host-suffix, windows.net, Ⓜ️ Microsoft
 host-suffix, windows.nl, Ⓜ️ Microsoft

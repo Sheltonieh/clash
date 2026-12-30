@@ -2,6 +2,7 @@
 # Source: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/classical/disney.list
 # Source: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/classical/netflix.list
 # Source: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/classical/hbo.list
+host, d1mgq2hv32qvw2.cloudfront.net, 🎬 流媒体
 host, disney.my.sentry.io, 🎬 流媒体
 host, disneyplus.com.ssl.sc.omtrdc.net, 🎬 流媒体
 host, espn.hb.omtrdc.net, 🎬 流媒体
