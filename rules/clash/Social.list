@@ -5,6 +5,7 @@
 # Source: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/classical/whatsapp.list
 # Source: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/classical/meta.list
 DOMAIN,fbcdn-a.akamaihd.net
+DOMAIN,o30969.ingest.us.sentry.io
 DOMAIN,p16-tiktok-dm-sticker-sign-sg.ibyteimg.com
 DOMAIN,p16-tiktokcdn-com.akamaized.net
 DOMAIN,roovza-launches.appsflyersdk.com
@@ -534,6 +535,7 @@ DOMAIN-SUFFIX,rocksdb.org
 DOMAIN-SUFFIX,shopfacebook.com
 DOMAIN-SUFFIX,sportsfacebook.com
 DOMAIN-SUFFIX,sportstream.com
+DOMAIN-SUFFIX,stel.com
 DOMAIN-SUFFIX,supportfacebook.com
 DOMAIN-SUFFIX,t.co
 DOMAIN-SUFFIX,t.me

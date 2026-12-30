@@ -1,6 +1,16 @@
 """Shared policy order and data sources. Earlier groups win on both clients."""
 CLAUDE, AI, MEDIA = "🟠 Claude", "✨ AI", "🎬 流媒体"
 FOREIGN, DOMESTIC = "🌍 国外", "➡️ 国内"
+# Keep local destinations independent of the user's domestic/foreign selectors.
+# Only these fixed rules may bypass the public network validation in the feeds.
+LAN = (
+    ("DOMAIN-SUFFIX", "localhost"), ("DOMAIN-SUFFIX", "local"),
+    ("DOMAIN-SUFFIX", "lan"), ("DOMAIN-SUFFIX", "home.arpa"),
+    ("IP-CIDR", "10.0.0.0/8"), ("IP-CIDR", "127.0.0.0/8"),
+    ("IP-CIDR", "169.254.0.0/16"), ("IP-CIDR", "172.16.0.0/12"),
+    ("IP-CIDR", "192.168.0.0/16"), ("IP-CIDR6", "::1/128"),
+    ("IP-CIDR6", "fc00::/7"), ("IP-CIDR6", "fe80::/10"),
+)
 # Key, Clash policy, MetaCubeX geosite names (ip/ uses geoip), local list stems.
 # An empty source tuple on both sides denotes a separately validated AI/YouTube group.
 ROUTES = [
@@ -56,8 +66,13 @@ TLDS = {
     "geolocation-cn": "alibaba alipay anquan baidu citic icbc shouji sina sohu taobao tmall "
                       "unicom weibo xn--8y0a063a xn--9krt00a xn--fiq64b yun cn",
 }
-# Only finite regexes can be losslessly expanded for both target formats.
+# The GitHub and Microsoft feeds share a GitHub Actions storage regex.
+# Keep the previously published 0–19 hosts exact. Other Azure tenants and new
+# numbers still match Microsoft's windows.net suffix.
+GITHUB_STORAGE = r"^productionresultssa\d+\.blob\.core\.windows\.net$"
 EXPAND = {
+    ("github", GITHUB_STORAGE):
+        [f"productionresultssa{i}.blob.core.windows.net" for i in range(20)],
     ("disney", r"^hses[1-7]?\.akamaized\.net$"):
         [f"hses{i}.akamaized.net" for i in ["", *range(1, 8)]],
     ("epicgames", r"^epicgames-download\d\.akamaized\.net$"):
@@ -66,6 +81,7 @@ EXPAND = {
 # Reviewed patterns only. Some are redundant with existing suffixes. Never turn
 # expressions on shared hosting into broad suffixes or unanchored keywords.
 SKIP = {
+    "microsoft": {GITHUB_STORAGE},
     "category-speedtest": {r"^speed\.(coe|open)\.ad\.[a-z]{2,6}\.prod\.hosts\.ooklaserver\.net$"},
     "google": {r"^r+[0-9]+(---|\.)sn-(2x3|ni5|j5o)\w{5}\.googlevideo\.com$",
                r"^r+[0-9]+(---|\.)sn-(2x3|ni5|j5o)\w{5}\.xn--ngstr-lra8j\.com$"},

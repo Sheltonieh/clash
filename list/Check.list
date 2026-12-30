@@ -1,4 +1,6 @@
+# 测速站只添加专用主机。中科大 test 和 test6 由上游覆盖。
 IP-CIDR,142.251.215.0/24,no-resolve
+IP-CIDR,74.125.250.0/24,no-resolve
 
 DOMAIN-SUFFIX,yalala.com
 DOMAIN-SUFFIX,whois.pconline.com.cn
@@ -16,12 +18,9 @@ DOMAIN-SUFFIX,ipcheck.im
 
 DOMAIN,speed.cloudflare.com
 DOMAIN-SUFFIX,fast.com
-# DOMAIN,ichnaea-web.netflix.com
-# DOMAIN-SUFFIX,1.oca.nflxvideo.net
 DOMAIN-SUFFIX,speedcheck.org
 DOMAIN-SUFFIX,speedtest.net
 DOMAIN-SUFFIX,speedtest.cn
-DOMAIN-SUFFIX,ustc.edu.cn
 DOMAIN-SUFFIX,dnscheck.tools
 DOMAIN-SUFFIX,whoer.net
 DOMAIN-SUFFIX,browserleaks.com
@@ -29,7 +28,6 @@ DOMAIN-SUFFIX,browserleaks.org
 DOMAIN-SUFFIX,browserleaks.net
 DOMAIN-SUFFIX,dnsleaktest.org
 DOMAIN-SUFFIX,1-b.net
-DOMAIN-SUFFIX,workers.dev
 DOMAIN-SUFFIX,jsonp-ip.com
 DOMAIN-SUFFIX,sspanel.net
 
@@ -55,9 +53,7 @@ DOMAIN-SUFFIX,ifconfig.me
 DOMAIN-SUFFIX,ip125.com
 DOMAIN-SUFFIX,skk.moe
 DOMAIN-SUFFIX,ip111.cn
-DOMAIN-SUFFIX,vultr.com
 DOMAIN-SUFFIX,ping0.cc
-DOMAIN-SUFFIX,incolumitas.com
 DOMAIN-SUFFIX,ip.sb
 DOMAIN-SUFFIX,ipify.org
 DOMAIN-SUFFIX,whoer.com
@@ -67,8 +63,4 @@ DOMAIN-SUFFIX,whoisip.me
 DOMAIN-SUFFIX,ipaddress.me
 DOMAIN-SUFFIX,ip2proxy.com
 DOMAIN-SUFFIX,vpnapi.io
-
-
-IP-CIDR,74.125.250.129/24,no-resolve
-
 DOMAIN-SUFFIX,l.google.com

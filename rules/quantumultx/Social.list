@@ -5,6 +5,7 @@
 # Source: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/classical/whatsapp.list
 # Source: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/classical/meta.list
 host, fbcdn-a.akamaihd.net, 🗣️ 社交媒体
+host, o30969.ingest.us.sentry.io, 🗣️ 社交媒体
 host, p16-tiktok-dm-sticker-sign-sg.ibyteimg.com, 🗣️ 社交媒体
 host, p16-tiktokcdn-com.akamaized.net, 🗣️ 社交媒体
 host, roovza-launches.appsflyersdk.com, 🗣️ 社交媒体
@@ -534,6 +535,7 @@ host-suffix, rocksdb.org, 🗣️ 社交媒体
 host-suffix, shopfacebook.com, 🗣️ 社交媒体
 host-suffix, sportsfacebook.com, 🗣️ 社交媒体
 host-suffix, sportstream.com, 🗣️ 社交媒体
+host-suffix, stel.com, 🗣️ 社交媒体
 host-suffix, supportfacebook.com, 🗣️ 社交媒体
 host-suffix, t.co, 🗣️ 社交媒体
 host-suffix, t.me, 🗣️ 社交媒体

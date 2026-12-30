@@ -333,7 +333,9 @@ DOMAIN-SUFFIX,test-velocidad.com
 DOMAIN-SUFFIX,test.eolo.it
 DOMAIN-SUFFIX,test.libreqos.com
 DOMAIN-SUFFIX,test.nju.edu.cn
+DOMAIN-SUFFIX,test.ustc.edu.cn
 DOMAIN-SUFFIX,test6.nju.edu.cn
+DOMAIN-SUFFIX,test6.ustc.edu.cn
 DOMAIN-SUFFIX,testdebit.fr
 DOMAIN-SUFFIX,testdebit.info
 DOMAIN-SUFFIX,testdebit.org
@@ -355,7 +357,6 @@ DOMAIN-SUFFIX,testvelocidad.uchile.cl
 DOMAIN-SUFFIX,testvelocidadmad.orange.es
 DOMAIN-SUFFIX,testviteza.net
 DOMAIN-SUFFIX,ukspeedtest.co.uk
-DOMAIN-SUFFIX,ustc.edu.cn
 DOMAIN-SUFFIX,velocidad.es
 DOMAIN-SUFFIX,velocidade.mgconecta.com.br
 DOMAIN-SUFFIX,velocidade.ti.usp.br
@@ -374,7 +375,6 @@ DOMAIN-SUFFIX,whoisip.me
 DOMAIN-SUFFIX,wifiman.com
 DOMAIN-SUFFIX,wifiman.me
 DOMAIN-SUFFIX,wifispeed.io
-DOMAIN-SUFFIX,workers.dev
 DOMAIN-SUFFIX,xn--zcka2bjc9dzp.jp
 DOMAIN-SUFFIX,xnfz.seu.edu.cn
 DOMAIN-SUFFIX,yalala.com

@@ -165,6 +165,22 @@ class Outputs(unittest.TestCase):
                 address = ipaddress.ip_address(host)
                 self.assertEqual(next((p for net, p in routes if address in net), None), policy, host)
 
+    def test_lan_precedes_public_rules_on_both_clients(self):
+        ini = [s for s in INI if s.startswith("ruleset=")]
+        qx = [s for _, s in gen.lines((ROOT / "quantumultx-global.conf").read_text())]
+        local = qx[qx.index("[filter_local]") + 1:]
+        direct = []
+        for kind, value in gen.routes.LAN:
+            suffix = ",no-resolve" if kind.startswith("IP-") else ""
+            direct.append(f"ruleset=DIRECT,[]{kind},{value}{suffix}")
+        self.assertEqual(ini[:len(direct)], direct)
+        self.assertEqual([s for s in ini if s.startswith("ruleset=DIRECT,")], direct)
+        self.assertEqual(local, [f"{TYPES[k]}, {v}, direct" for k, v in gen.routes.LAN]
+                         + ["geoip, cn, 国内", "final, 国外"])
+        for kind, value in gen.routes.LAN:
+            if kind.startswith("IP-"):
+                self.assertTrue(ipaddress.ip_network(value).is_private, value)
+
     def test_business_routes(self):
         # Read the actual ordered data. The parity test checks every QX entry
         # against the corresponding INI rule, including its position.
@@ -180,23 +196,28 @@ class Outputs(unittest.TestCase):
                                              "www.facebook.com web.whatsapp.com",
                               "📈 嘉信盈透": "schwab.com schwab.com.cn ibkr.com interactivebrokers.com.hk",
                               "👌 Crypto": "okx.com bybit.com bybit-exchange.github.io tronlink.org",
-                              "🌍 国外": "github.com raw.githubusercontent.com pages.github.io",
+                              "🌍 国外": "github.com raw.githubusercontent.com pages.github.io "
+                                         "productionresultssa0.blob.core.windows.net "
+                                         "productionresultssa19.blob.core.windows.net",
                               "🕹️ Game": "xbox.com store.steampowered.com steamcommunity.com "
                                          "epicgames.com ea.com battle.net ubisoft.com sony.com nintendo.com",
                               "🎞️ Emby": "emby1.69yun69.com makima.online",
                               "🍎 Apple": "www.apple.com.cn apple.com icloud.com",
                               "➡️ 国内": "open.spotify.com www.baidu.com bilibili.com douyin.com "
-                                        "qq.com abc.example.cn",
+                                        "qq.com abc.example.cn mirrors.ustc.edu.cn",
                               "🔍 Google": "maps.googleapis.com fonts.gstatic.com accounts.google.com "
                                           "drive.google.com lh3.googleusercontent.com lh3.ggpht.com redirector.gvt1.com "
                                           "redirector.offline-maps.gvt1.com beacons.gvt2.com",
-                              "⏱️ Test": "speed.cloudflare.com speedtest.net fast.com ip-api.com other.l.google.com",
-                              "Ⓜ️ Microsoft": "www.bing.com office.com microsoft.com login.microsoftonline.com",
+                              "⏱️ Test": "speed.cloudflare.com speedtest.net fast.com ip-api.com other.l.google.com "
+                                          "test.ustc.edu.cn test6.ustc.edu.cn",
+                              "Ⓜ️ Microsoft": "www.bing.com office.com microsoft.com login.microsoftonline.com "
+                                              "unrelated.blob.core.windows.net",
+                              None: "notbaidu.example unrelated.workers.dev",
                               "🎬 流媒体": "www.youtube.com music.youtube.com www.youtube.co.jp youtu.be "
                                           "www.youtube-nocookie.com i.ytimg.com yt3.googleusercontent.com "
                                           "yt3.ggpht.com rr1---sn-test.googlevideo.com video.google.com "
                                           "youtube-ui.l.google.com wide-youtube.l.google.com "
-                                          "youtube.googleapis.com youtubei.googleapis.com "
+                                          "youtube.googleapis.com youtubei.googleapis.com jnn-pa.googleapis.com "
                                           "youtubeembeddedplayer.googleapis.com youtubeanalytics.googleapis.com "
                                           "youtubereporting.googleapis.com netflix.com disneyplus.com hbo.com",
                               CLAUDE: "api.anthropic.com challenges.cloudflare.com",
@@ -257,11 +278,24 @@ class Outputs(unittest.TestCase):
         self.assertEqual(len(groups[CLAUDE]), 2)
         self.assertEqual(groups[AI][:2], ["select", "[]" + CLAUDE])
         self.assertIn("[]所有-手动", groups[AI])
+        for key in (MEDIA, "🔍 Google", "🗣️ 社交媒体", "🌍 国外"):
+            first = "所有-自动" if key == "🌍 国外" else "🌍 国外"
+            self.assertEqual(groups[key][:2], ["select", "[]" + first])
+            self.assertIn("[]DIRECT", groups[key])
+            self.assertIn("[]所有-手动", groups[key])
+        self.assertEqual(groups["➡️ 国内"][:2], ["select", "[]DIRECT"])
         pattern = groups[CLAUDE][1]
         self.assertIn(f"static={CLAUDE}, server-tag-regex={pattern}", QX)
         self.assertIn(f"static={AI}, {CLAUDE}, server-tag-regex={pattern}", QX)
-        for title in ["支持AI:新加坡/马来/美国/台湾", "剩余流量 100GB", "支持 AI：美国"]:
-            self.assertNotRegex(title, pattern)
+        manual = groups["所有-手动"][1]
+        self.assertIn(f"static={MEDIA}, direct, server-tag-regex={manual}", QX_YOUTUBE)
+        self.assertRegex("香港 2倍", manual)
+        for key, fields in groups.items():
+            if fields[1].startswith("[]"):
+                continue
+            for notice in ("支持AI:新加坡/马来/美国/台湾", "剩余流量 100GB", "支持 AI：美国",
+                           "香港 官网", "流量剩余 8GB", "日本 下次重置", "套餐到期"):
+                self.assertNotRegex(notice, fields[1], key)
         auto = {k: v for k, v in groups.items() if k.endswith("-自动")}
         self.assertEqual(len(auto), 8)
         for key, fields in {**auto, CLAUDE: groups[CLAUDE]}.items():
@@ -276,6 +310,17 @@ class Outputs(unittest.TestCase):
 
 
 class Generator(unittest.TestCase):
+    def test_github_storage_regex_is_limited_to_known_hosts(self):
+        pattern = r"DOMAIN-REGEX,^productionresultssa\d+\.blob\.core\.windows\.net$"
+        with patch.dict(gen.routes.MINIMUM, github=1, microsoft=1):
+            self.assertEqual(gen.classical("github", pattern),
+                             {("DOMAIN", f"productionresultssa{i}.blob.core.windows.net")
+                              for i in range(20)})
+            self.assertEqual(gen.classical("microsoft", "DOMAIN-SUFFIX,windows.net\n" + pattern),
+                             {("DOMAIN-SUFFIX", "windows.net")})
+            with self.assertRaisesRegex(ValueError, "unreviewed regex"):
+                gen.classical("github", pattern.replace("productionresultssa", "other"))
+
     def test_exact_suffix_and_keyword(self):
         raw = "+.foo.org\nbar.example.com\nbar.example.com\n"
         with patch.dict(gen.MIN_SOURCE, Claude=1):

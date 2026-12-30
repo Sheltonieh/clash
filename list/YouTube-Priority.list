@@ -17,6 +17,7 @@ DOMAIN,yt3.googleusercontent.com
 DOMAIN,yt3.ggpht.com
 
 # YouTube API、内嵌播放器、分析与报表
+DOMAIN,jnn-pa.googleapis.com
 DOMAIN-SUFFIX,youtube.googleapis.com
 DOMAIN-SUFFIX,youtubei.googleapis.com
 DOMAIN-SUFFIX,youtubeembeddedplayer.googleapis.com

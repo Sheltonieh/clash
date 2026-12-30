@@ -31,6 +31,7 @@ host, notebooklm-pa.googleapis.com, ✨ AI
 host, notebooklm.googleapis.com, ✨ AI
 host, proactivebackend-pa.googleapis.com, ✨ AI
 host, robinfrontend-pa.googleapis.com, ✨ AI
+host, stitch.googleapis.com, ✨ AI
 host, webchannel-alkalimakersuite-pa.clients.google.com, ✨ AI
 host, webchannel-alkalimakersuite-pa.clients6.google.com, ✨ AI
 host-suffix, ai.dev, ✨ AI
@@ -62,4 +63,5 @@ host-suffix, notebooklm.google, ✨ AI
 host-suffix, notebooklm.google.com, ✨ AI
 host-suffix, opal.google, ✨ AI
 host-suffix, opal.google.com, ✨ AI
+host-suffix, stitch.google.com, ✨ AI
 host-suffix, stitch.withgoogle.com, ✨ AI

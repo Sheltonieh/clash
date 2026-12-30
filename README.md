@@ -8,6 +8,7 @@
 
 | 先后 | 策略 | 处理方式 |
 |---|---|---|
+| 0 | 局域网直连 | `localhost`、`.local`、`.lan`、`.home.arpa` 及常用 IPv4、IPv6 内网地址固定直连。OpenClash 写入 INI，圈 X 放在全局片段的 `[filter_local]` |
 | 1 | 流媒体、Claude、AI | YouTube 专用主机在 Test 之前。Gemini、Grok、Meta AI、Copilot 先于 Google、X、Meta、GitHub 和 Microsoft |
 | 2 | Test、嘉信盈透、Crypto、Emby | `fast.com` 用于测速，`bybit-exchange.github.io` 走 Crypto，券商的国内域名先于 `.cn` |
 | 3 | 国外、社交媒体、Game、流媒体、国内 | GitHub 走国外，X、Telegram、TikTok、WhatsApp、Meta 社交服务走社交媒体。Xbox、Steam 等走 Game，Disney、Netflix、HBO 走流媒体，Spotify 走国内 |
@@ -17,10 +18,13 @@
 
 [Check](list/Check.list)、[stock](list/stock.list)、[Bybit](list/Bybit.list)、[xnb](list/xnb.list)、[Emby](list/Emby.list)、[Proxy](list/Proxy.list)、[Direct](list/Direct.list) 保留自定义规则。Telegram、Twitter、Facebook、Netflix 的 IP 使用 MetaCubeX。Apple、Steam、暴雪、Google 和 YouTube 的专用地址在 `list/*-IP.list` 维护。没有引入覆盖大量云租户的 Google、AWS 网段，也没有沿用旧的进程名、宽泛品牌关键词和第三方 ASN。ChatGPT Voice 继续使用 Sukka，Claude 使用本地网段和 AS399358。
 
-精确域名、后缀、IPv4、IPv6 按各端格式输出。两端无法等价表示所有正则。Disney 和 Epic 的有限主机模式会展开成精确域名，已审查的其他表达式见 [SKIP](scripts/routes.py)。部分已被后缀覆盖，部分共享托管主机可能走后续规则，例如 Netflix 在 AWS 的动态地址。新增未知正则会使工作流停止，避免将整个公共 CDN 分给单个服务。
+测速规则只接管中科大的 `test.ustc.edu.cn` 和 `test6.ustc.edu.cn` 及其子域，镜像站走国内。使用 Cloudflare Workers 搭建的测速站如需走 Test，请在 [Check](list/Check.list) 中逐个添加主机。百度按已收录的域名和后缀匹配，避免将名字中碰巧含有 `baidu` 的网站送入国内策略。
+
+精确域名、后缀、IPv4、IPv6 按各端格式输出。两端无法等价表示所有正则。Disney 和 Epic 的有限主机模式会展开成精确域名。GitHub Actions 存储沿用此前上游列出的 `productionresultssa0` 到 `productionresultssa19` 共 20 个 `.blob.core.windows.net` 主机，走国外。其他编号和普通 Azure 存储主机仍由后面的 Microsoft 规则接管。[已审查的表达式](scripts/routes.py)中，部分已被后缀覆盖，部分共享托管主机可能走后续规则，例如 Netflix 在 AWS 的动态地址。新增未知正则会使工作流停止，避免将整个公共 CDN 分给单个服务。
 
 ## 选择出口
 
+- **🌍 国外** 在 OpenClash 首选 `所有-自动`。`🔍 Google`、`🗣️ 社交媒体`、`🎬 流媒体` 首选 `🌍 国外`。切换国外组即可一起换线，也可以给其中一组单独选节点。国内、Test 等组仍首选 `DIRECT`。
 - **🟠 Claude** 手动固定一个支持 UDP、出口稳定的节点。节点故障时手动更换。候选列表按名称排除倍率标识和常见订阅提示，无法仅凭名称判断 UDP 支持与真实出口。
 - **✨ AI** 共享 ChatGPT、Gemini、Grok、Perplexity、Cursor、Copilot 等服务。首选项为 `🟠 Claude`，也可独立手选节点。切换其他 AI 不影响 Claude。若选了共用，切换 Claude 时两组会一起变化。
 - **🎬 流媒体** 接收 YouTube 域名和 IP 流量。两端各自选择流媒体节点，手机已有同名策略时可以直接复用。
@@ -40,8 +44,8 @@
 
 ## OpenClash
 
-1. 在支持 Subconverter 的订阅转换配置中使用[全局 INI 的原始地址](https://raw.githubusercontent.com/Sheltonieh/clash/refs/heads/main/clash-all-global.ini)，重新生成订阅并加载到 Mihomo 内核。旧的 [clash-all.ini](clash-all.ini) 与旧清单仍可独立使用。
-2. 在面板确认 `🟠 Claude` 仅列出具体节点。若过滤后没有可用节点，请检查订阅名称及转换器的空组处理，避免回落到直连。原有 8 个自动组继续排除倍率节点。
+1. 在支持 Subconverter 的订阅转换配置中使用[全局 INI 的原始地址](https://raw.githubusercontent.com/Sheltonieh/clash/refs/heads/main/clash-all-global.ini)，重新生成订阅并加载到 Mihomo 内核。旧版 INI 已移除，迁移时请更换地址，并检查未命中规则的流量是否按预期走国外。
+2. 在面板确认 `🟠 Claude` 仅列出具体节点，`所有-自动` 有可用节点。若筛选后为空，请检查订阅名称和转换器的空组处理，避免回落到直连。自动组排除倍率和常见订阅提示，手动组保留倍率节点。地区组额外排除独立的 `AI` 标记，`其他-自动` 收录未匹配六个地区的候选节点。
 3. 更新上游后需要重新转换订阅才能获得新规则。建议客户端也每日更新。检查最终 YAML 中 AI 规则位于 GitHub、Twitter、Microsoft、Google 等通用规则之前，IPv6 与 ASN 均存在。
 
 [Subconverter v0.9.0](https://github.com/tindy2013/subconverter/blob/v0.9.0/src/generator/config/ruleconvert.cpp) 会跳过外部清单里的 `IP-ASN`。INI 额外内联了 `[]IP-ASN,399358,no-resolve`，用该版本转换后只保留一条。支持外部 ASN 的其他转换器可能保留两条同策略规则。ASN 判断依赖内核的 ASN 数据库。[Mihomo 的 no-resolve](https://wiki.metacubex.one/config/rules/#no-resolve) 避免专为 IP 规则触发 DNS 解析，目的 IP 已知时仍可命中。
@@ -52,13 +56,13 @@
 
 地区站点等剩余域名放在 Google 之后，共享的 `gvt1.com`、`gvt2.com`、`ggpht.com` 和 `ggpht.cn` 归 Google。专用头像主机 `yt3.ggpht.com` 在第一组优先命中。其他 `l.google.com` 主机仍走 Test。共享的 Google 登录主机、通用 API 和缺少域名的共享 IP 无法仅靠规则区分请求来自哪个应用。
 
-两端由同一次构建生成三份清单。旧的 `list/YouTube.list` 仅供旧版 INI 使用，里面的 `199.16.158.0/24` 属于 [Twitter 地址段](https://ipregistry.co/AS13414/199.16.156.0/22)，不再作为全局配置的 YouTube 网段。
+两端由同一次构建生成三份清单。`199.16.158.0/24` 属于 [Twitter 地址段](https://ipregistry.co/AS13414/199.16.156.0/22)，走社交媒体。
 
 ## iPhone · Quantumult X
 
 ### 使用完整分流
 
-1. 备份配置，打开[全局合并片段](quantumultx-global.conf)。将其中的资源行加到现有 `[filter_remote]`，放在需要优先的设备专用规则之后。保留节点、DNS、脚本、重写、MITM 和局域网直连，将片段里的国内、国外兜底放在 `[filter_local]` 末尾。
+1. 备份配置，打开[全局合并片段](quantumultx-global.conf)。将资源行加到现有 `[filter_remote]`，放在需要优先的设备专用规则之后。保留节点、DNS、脚本、重写和 MITM。有 `FILTER_LAN` 或其他局域网直连规则时，只在 `[filter_local]` 补齐缺失项。把国内、国外兜底放在末尾，只留一条 `final`。更新远程清单不会修改这些本地设置。
 2. 确保 `[policy]` 已有 14 个不带图标的名称，即 `Claude`、`AI`、`Test`、`嘉信盈透`、`Crypto`、`Emby`、`国外`、`社交媒体`、`Game`、`流媒体`、`国内`、`Apple`、`Microsoft`、`Google`。Claude 使用手动节点，AI 可把 Claude 作为首选。国内和 Test 可将 direct 设为首选。
 3. 停用重复的旧业务订阅，更新[全局原生资源](https://raw.githubusercontent.com/Sheltonieh/clash/refs/heads/main/rules/quantumultx/Global.list)。这份资源已经包含 AI 和 YouTube。不要对它设置 `force-policy`，否则会覆盖清单里的多组策略。规则和顺序每 86400 秒一起更新。新增策略组或更名时需同步修改手机的 `[policy]`。
 4. 设备专用规则和本地优先规则仍可能改变实际命中。检查连接记录，确认 Google Voice、广告拦截等例外符合需要。公开仓库只生成共用片段和分流资源，不管理手机的节点和私有设置。配置字段见 [Quantumult X 官方示例](https://github.com/crossutility/Quantumult-X/blob/master/sample.conf)。
@@ -111,7 +115,7 @@ Claude 的 IP 段在本地按官方 **Inbound** 部分维护，不抓取易变�
 
 1. [Python 单元测试](tests/test_rules.py)检查源数据、双端格式、映射和规则顺序。
 2. [转换验证](tests/check_mihomo.py)在临时目录中将 INI 的订阅地址指向本次生成的本地清单，以模拟节点运行 Subconverter v0.9.0。逐条比对 YAML 中的规则、顺序、策略和参数，检查分组类型、倍率过滤以及 Claude AS399358 恰好出现一次。
-3. Mihomo v1.19.36 先用 `-t` 校验完整 YAML，再使用同一份规则在本机回环端口运行 [100 个测试用例](tests/mihomo_cases.csv)。测试将所有策略组出口设为 REJECT，按协议、目标地址和端口核对 78 个 TCP 和 22 个 UDP 请求的命中日志。缺少日志、策略不符或用例数量异常都会失败。此项验证路由选择，不验证真实节点、语音质量或 iPhone 客户端。
+3. Mihomo v1.19.36 先用 `-t` 校验完整 YAML，再在本机回环端口运行 [100 个业务用例](tests/mihomo_cases.csv)（78 个 TCP、22 个 UDP）和 [12 个局域网用例](tests/check_mihomo.py)。测试副本将内置 DIRECT 换为测试组，所有组只允许 REJECT。逐条核对协议、目标地址、端口和命中策略。此项验证路由选择，不验证真实节点、语音质量或 iPhone 客户端。
 
 只有前面所有步骤成功，工作流才会提交并推送双端生成结果。任何步骤失败都会保留上次自动发布的版本。请在 `list/` 或生成脚本中修改规则，直接推送到 `main` 的文件在工作流运行前就已经公开。
 

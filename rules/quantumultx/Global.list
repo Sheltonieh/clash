@@ -2,6 +2,7 @@
 # https://github.com/MetaCubeX/meta-rules-dat + local rules
 # OpenAI Voice adapted from Sukka's Ruleset (AGPL-3.0) - https://ruleset.skk.moe/Clash/ip/ai.txt
 # YouTube-Priority
+host, jnn-pa.googleapis.com, 流媒体
 host, yt3.ggpht.com, 流媒体
 host, yt3.googleusercontent.com, 流媒体
 host-suffix, googlevideo.com, 流媒体
@@ -117,6 +118,7 @@ host, notebooklm-pa.googleapis.com, AI
 host, notebooklm.googleapis.com, AI
 host, proactivebackend-pa.googleapis.com, AI
 host, robinfrontend-pa.googleapis.com, AI
+host, stitch.googleapis.com, AI
 host, webchannel-alkalimakersuite-pa.clients.google.com, AI
 host, webchannel-alkalimakersuite-pa.clients6.google.com, AI
 host-suffix, ai.dev, AI
@@ -148,6 +150,7 @@ host-suffix, notebooklm.google, AI
 host-suffix, notebooklm.google.com, AI
 host-suffix, opal.google, AI
 host-suffix, opal.google.com, AI
+host-suffix, stitch.google.com, AI
 host-suffix, stitch.withgoogle.com, AI
 # AI-Other
 host, copilot-proxy.githubusercontent.com, AI
@@ -629,7 +632,9 @@ host-suffix, test-velocidad.com, Test
 host-suffix, test.eolo.it, Test
 host-suffix, test.libreqos.com, Test
 host-suffix, test.nju.edu.cn, Test
+host-suffix, test.ustc.edu.cn, Test
 host-suffix, test6.nju.edu.cn, Test
+host-suffix, test6.ustc.edu.cn, Test
 host-suffix, testdebit.fr, Test
 host-suffix, testdebit.info, Test
 host-suffix, testdebit.org, Test
@@ -651,7 +656,6 @@ host-suffix, testvelocidad.uchile.cl, Test
 host-suffix, testvelocidadmad.orange.es, Test
 host-suffix, testviteza.net, Test
 host-suffix, ukspeedtest.co.uk, Test
-host-suffix, ustc.edu.cn, Test
 host-suffix, velocidad.es, Test
 host-suffix, velocidade.mgconecta.com.br, Test
 host-suffix, velocidade.ti.usp.br, Test
@@ -670,7 +674,6 @@ host-suffix, whoisip.me, Test
 host-suffix, wifiman.com, Test
 host-suffix, wifiman.me, Test
 host-suffix, wifispeed.io, Test
-host-suffix, workers.dev, Test
 host-suffix, xn--zcka2bjc9dzp.jp, Test
 host-suffix, xnfz.seu.edu.cn, Test
 host-suffix, yalala.com, Test
@@ -896,6 +899,7 @@ host-suffix, repo.new, 国外
 host-suffix, thegithubshop.com, 国外
 # Social
 host, fbcdn-a.akamaihd.net, 社交媒体
+host, o30969.ingest.us.sentry.io, 社交媒体
 host, p16-tiktok-dm-sticker-sign-sg.ibyteimg.com, 社交媒体
 host, p16-tiktokcdn-com.akamaized.net, 社交媒体
 host, roovza-launches.appsflyersdk.com, 社交媒体
@@ -1425,6 +1429,7 @@ host-suffix, rocksdb.org, 社交媒体
 host-suffix, shopfacebook.com, 社交媒体
 host-suffix, sportsfacebook.com, 社交媒体
 host-suffix, sportstream.com, 社交媒体
+host-suffix, stel.com, 社交媒体
 host-suffix, supportfacebook.com, 社交媒体
 host-suffix, t.co, 社交媒体
 host-suffix, t.me, 社交媒体
@@ -5195,11 +5200,16 @@ host-suffix, youtube.co.hu, 流媒体
 host-suffix, youtube.co.id, 流媒体
 host-suffix, youtube.co.il, 流媒体
 host-suffix, youtube.co.in, 流媒体
+host-suffix, youtube.co.it, 流媒体
 host-suffix, youtube.co.jp, 流媒体
 host-suffix, youtube.co.ke, 流媒体
 host-suffix, youtube.co.kr, 流媒体
 host-suffix, youtube.co.ma, 流媒体
+host-suffix, youtube.co.me, 流媒体
+host-suffix, youtube.co.ni, 流媒体
+host-suffix, youtube.co.nl, 流媒体
 host-suffix, youtube.co.nz, 流媒体
+host-suffix, youtube.co.rs, 流媒体
 host-suffix, youtube.co.th, 流媒体
 host-suffix, youtube.co.tz, 流媒体
 host-suffix, youtube.co.ug, 流媒体
@@ -5216,6 +5226,7 @@ host-suffix, youtube.com.bo, 流媒体
 host-suffix, youtube.com.br, 流媒体
 host-suffix, youtube.com.by, 流媒体
 host-suffix, youtube.com.co, 流媒体
+host-suffix, youtube.com.cy, 流媒体
 host-suffix, youtube.com.do, 流媒体
 host-suffix, youtube.com.ec, 流媒体
 host-suffix, youtube.com.ee, 流媒体
@@ -5229,6 +5240,7 @@ host-suffix, youtube.com.hn, 流媒体
 host-suffix, youtube.com.hr, 流媒体
 host-suffix, youtube.com.jm, 流媒体
 host-suffix, youtube.com.jo, 流媒体
+host-suffix, youtube.com.kh, 流媒体
 host-suffix, youtube.com.kw, 流媒体
 host-suffix, youtube.com.lb, 流媒体
 host-suffix, youtube.com.lv, 流媒体
@@ -5261,6 +5273,7 @@ host-suffix, youtube.cr, 流媒体
 host-suffix, youtube.cz, 流媒体
 host-suffix, youtube.de, 流媒体
 host-suffix, youtube.dk, 流媒体
+host-suffix, youtube.ec, 流媒体
 host-suffix, youtube.ee, 流媒体
 host-suffix, youtube.es, 流媒体
 host-suffix, youtube.fi, 流媒体
@@ -5269,8 +5282,10 @@ host-suffix, youtube.ge, 流媒体
 host-suffix, youtube.gr, 流媒体
 host-suffix, youtube.gt, 流媒体
 host-suffix, youtube.hk, 流媒体
+host-suffix, youtube.hn, 流媒体
 host-suffix, youtube.hr, 流媒体
 host-suffix, youtube.hu, 流媒体
+host-suffix, youtube.id, 流媒体
 host-suffix, youtube.ie, 流媒体
 host-suffix, youtube.in, 流媒体
 host-suffix, youtube.iq, 流媒体
@@ -5281,6 +5296,7 @@ host-suffix, youtube.jp, 流媒体
 host-suffix, youtube.kr, 流媒体
 host-suffix, youtube.kz, 流媒体
 host-suffix, youtube.la, 流媒体
+host-suffix, youtube.li, 流媒体
 host-suffix, youtube.lk, 流媒体
 host-suffix, youtube.lt, 流媒体
 host-suffix, youtube.lu, 流媒体
@@ -5322,6 +5338,7 @@ host-suffix, youtube.ua, 流媒体
 host-suffix, youtube.ug, 流媒体
 host-suffix, youtube.uy, 流媒体
 host-suffix, youtube.vn, 流媒体
+host-suffix, youtubebrandcast.com, 流媒体
 host-suffix, youtubeeducation.com, 流媒体
 host-suffix, youtubefanfest.com, 流媒体
 host-suffix, youtubegaming.com, 流媒体
@@ -5333,6 +5350,8 @@ host-suffix, youtubego.id, 流媒体
 host-suffix, youtubego.in, 流媒体
 host-suffix, youtubekids.com, 流媒体
 host-suffix, youtubemobilesupport.com, 流媒体
+host-suffix, youtubemusic.com, 流媒体
+host-suffix, youtubetv.com, 流媒体
 # Claude-IP
 ip-asn, 399358, Claude
 ip-cidr, 153.61.224.0/22, Claude
@@ -6805,7 +6824,6 @@ ip-cidr, 97.130.235.0/24, 国外
 ip-cidr, 98.128.229.0/24, 国外
 ip-cidr, 98.196.157.0/24, 国外
 # Direct
-host-keyword, baidu, 国内
 host-suffix, 0033cas.com, 国内
 host-suffix, 00cdn.com, 国内
 host-suffix, 0tk8a3a1q4t94dler.com, 国内

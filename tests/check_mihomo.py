@@ -19,9 +19,16 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 RAW = "https://raw.githubusercontent.com/Sheltonieh/clash/refs/heads/main/rules/clash/"
 LOOPBACK = "127.0.0.1"
-NODES = ["美国01", "台湾01 ISP家宽", "香港01", "日本01", "新加坡02", "英国01", "韩国01"]
+REGIONS = {
+    "美国": ["美国01", "美国 波特兰", "US03"],
+    "台湾": ["台湾01 ISP家宽", "TAIWAN 02"],
+    "香港": ["香港01"], "日本": ["日本01"], "新加坡": ["新加坡02"],
+    "韩国": ["韩国01", "首尔02"], "其他": ["英国01", "AUS 01", "RUSSIA 02"],
+}
+NODES = [node for nodes in REGIONS.values() for node in nodes]
 MULTIPLIERS = ["香港04 3x流量", "美国02 ×2", "日本05 1.5倍"]
-NOTICE = "支持AI:新加坡/马来/美国/台湾"
+NOTICES = ["支持AI:新加坡/马来/美国/台湾", "剩余流量 100GB", "香港 套餐到期"]
+LAN_TEST = "LAN-CHECK"
 
 
 def prepare_ini(work):
@@ -57,7 +64,7 @@ def prepare_ini(work):
             parts = row.split(",")
             parts.insert(2, policy)
             expected.append(",".join(parts))
-    if not policies <= groups.keys() or {"DIRECT", "GLOBAL", "REJECT"} & groups.keys():
+    if not policies <= groups.keys() | {"DIRECT"} or {"DIRECT", "GLOBAL", "REJECT", LAN_TEST} & groups.keys():
         raise ValueError("All tested rules must target isolated proxy groups")
     (work / "config").mkdir()
     (work / "config/check.ini").write_text(ini, encoding="utf-8")
@@ -76,11 +83,14 @@ def check_conversion(config, expected, types):
     if (set(groups["🟠 Claude"]["proxies"]) != set(NODES)
             or groups["✨ AI"]["proxies"][0] != "🟠 Claude"):
         raise ValueError("Claude node filter or AI group reference changed")
-    for name, group in groups.items():
-        if name.endswith("-自动"):
-            nodes = set(group["proxies"])
-            if not nodes.intersection(NODES) or nodes.difference([*NODES, NOTICE]):
-                raise ValueError(f"Unexpected automatic group members: {name} {nodes}")
+    for region, nodes in {**REGIONS, "所有": NODES}.items():
+        actual = groups[region + "-自动"]["proxies"]
+        if set(actual) != set(nodes):
+            raise ValueError(f"Unexpected automatic group members: {region} {actual}")
+    for name, first in {"🌍 国外": "所有-自动", "🎬 流媒体": "🌍 国外",
+                        "🔍 Google": "🌍 国外", "🗣️ 社交媒体": "🌍 国外"}.items():
+        if groups[name]["proxies"][0] != first:
+            raise ValueError(f"{name} should default to {first}")
     print(f"Subconverter verified {len(expected)} ordered rules and {len(groups)} groups.", flush=True)
 
 
@@ -93,7 +103,7 @@ def convert(tools, work):
     expected, groups = prepare_ini(work)
     nodes = [{"name": name, "type": "ss", "server": LOOPBACK, "port": 1080 + i,
               "cipher": "aes-128-gcm", "password": "dummy", "udp": True}
-             for i, name in enumerate([*NODES, *MULTIPLIERS, NOTICE])]
+             for i, name in enumerate([*NODES, *MULTIPLIERS, *NOTICES])]
     (work / "sample.yaml").write_text(yaml.safe_dump({"proxies": nodes}, allow_unicode=True),
                                       encoding="utf-8")
     (work / "generate.ini").write_text(
@@ -203,25 +213,32 @@ def verify_routes(proc, port, log, cases):
                     request(sock, 1, destination)
                     sock.sendall(b"test")
                     wait_for_hit(proc, events, key, expected)
-    print("Mihomo passed all 100 routing cases (78 TCP, 22 UDP).")
+    print(f"Mihomo passed all {len(cases)} routing cases.")
 
 
 def simulate(command, work, config, cases):
     with socket.socket() as sock:
         sock.bind((LOOPBACK, 0))
         port = sock.getsockname()[1]
-    # Only start this isolated copy. No real nodes, health checks or controller.
+    # Map the built-in DIRECT target to a REJECT-only group in the simulation.
+    # The original YAML, including the real DIRECT target, was validated with -t.
+    rules = [rule.replace(",DIRECT", "," + LAN_TEST) for rule in config["rules"]]
+    names = [g["name"] for g in config["proxy-groups"]] + [LAN_TEST]
     isolated = {"socks-port": port, "allow-lan": False, "bind-address": LOOPBACK,
-                "mode": "rule", "ipv6": True, "log-level": "info", "rules": config["rules"],
-                "proxy-groups": [{"type": "select", "name": g["name"], "proxies": ["REJECT"]}
-                                 for g in config["proxy-groups"]]}
+                "mode": "rule", "ipv6": True, "log-level": "info", "rules": rules,
+                "proxy-groups": [{"type": "select", "name": name, "proxies": ["REJECT"]}
+                                 for name in names]}
     path = work / "isolated.yaml"
     path.write_text(json.dumps(isolated, ensure_ascii=False), encoding="utf-8")
     log = work / "mihomo.log"
     with log.open("wb") as out:
         proc = subprocess.Popen([*command, "-f", path], cwd=work, stdout=out, stderr=subprocess.STDOUT)
         try:
-            verify_routes(proc, port, log, cases)
+            local = {("TCP", host, 443): LAN_TEST for host in (
+                "router.lan", "printer.local", "nas.home.arpa", "localhost",
+                "10.1.2.3", "192.168.1.1", "172.31.255.1", "169.254.1.2",
+                "127.0.0.1", "::1", "fd00::42", "fe80::1")}
+            verify_routes(proc, port, log, {**cases, **local})
         except Exception:
             print(log.read_text(encoding="utf-8", errors="replace")[-3000:])
             raise
