@@ -296,6 +296,7 @@ host-suffix, v0.dev, AI
 host-suffix, vibes.ai, AI
 host-suffix, windsurf.build, AI
 host-suffix, windsurf.com, AI
+host-suffix, workbuddy.ai, AI
 host-suffix, x.ai, AI
 host-suffix, youmind.ai, AI
 host-suffix, youmind.com, AI
@@ -1641,6 +1642,7 @@ host-suffix, blackboxgames.com, Game
 host-suffix, blizzard.com, Game
 host-suffix, blizzardgearstore.com, Game
 host-suffix, blz-contentstack.com, Game
+host-suffix, blzstatic.com, Game
 host-suffix, bowsersinsidestory.com, Game
 host-suffix, callersbane.com, Game
 host-suffix, callofduty.com, Game
@@ -4533,6 +4535,7 @@ host-suffix, adgoogle.net, Google
 host-suffix, admeld.com, Google
 host-suffix, admob-cn.com, Google
 host-suffix, admob.com, Google
+host-suffix, adsbygoogle.com, Google
 host-suffix, adsense.com, Google
 host-suffix, adsensecustomsearchads.com, Google
 host-suffix, adsenseformobileapps.com, Google
@@ -4985,6 +4988,7 @@ host-suffix, googleearth.com, Google
 host-suffix, googlefiber.com, Google
 host-suffix, googlefiber.net, Google
 host-suffix, googlefinland.com, Google
+host-suffix, googlegroups.com, Google
 host-suffix, googlemail.com, Google
 host-suffix, googlemaps.com, Google
 host-suffix, googleoptimize-cn.com, Google
@@ -6338,8 +6342,7 @@ ip6-cidr, 2620:0:1c00::/40, 社交媒体
 ip6-cidr, 2620:10d:c090::/44, 社交媒体
 ip6-cidr, 2a03:2880::/32, 社交媒体
 ip6-cidr, 2a03:2887:ff00::/48, 社交媒体
-ip6-cidr, 2a03:2887:ff05::/48, 社交媒体
-ip6-cidr, 2a03:2887:ff06::/47, 社交媒体
+ip6-cidr, 2a03:2887:ff04::/46, 社交媒体
 ip6-cidr, 2a03:2887:ff09::/48, 社交媒体
 ip6-cidr, 2a03:2887:ff0a::/48, 社交媒体
 ip6-cidr, 2a03:2887:ff1b::/48, 社交媒体
@@ -9293,6 +9296,7 @@ host-suffix, eebbk.net, 国内
 host-suffix, eefcdn.com, 国内
 host-suffix, eefocus.com, 国内
 host-suffix, eeyy.com, 国内
+host-suffix, effirst.com, 国内
 host-suffix, eflycloud.com, 国内
 host-suffix, egsea.com, 国内
 host-suffix, ehaier.com, 国内
@@ -11195,6 +11199,7 @@ host-suffix, nffund.com, 国内
 host-suffix, nfpeople.com, 国内
 host-suffix, ngabbs.com, 国内
 host-suffix, ngacn.cc, 国内
+host-suffix, ngarihealth.com, 国内
 host-suffix, nia-teams.com, 国内
 host-suffix, nic.xin, 国内
 host-suffix, nicaifu.com, 国内
