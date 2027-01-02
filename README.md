@@ -20,7 +20,9 @@
 
 测速规则只接管中科大的 `test.ustc.edu.cn` 和 `test6.ustc.edu.cn` 及其子域，镜像站走国内。使用 Cloudflare Workers 搭建的测速站如需走 Test，请在 [Check](list/Check.list) 中逐个添加主机。百度按已收录的域名和后缀匹配，避免将名字中碰巧含有 `baidu` 的网站送入国内策略。
 
-精确域名、后缀、IPv4、IPv6 按各端格式输出。两端无法等价表示所有正则。Disney 和 Epic 的有限主机模式会展开成精确域名。GitHub Actions 存储沿用此前上游列出的 `productionresultssa0` 到 `productionresultssa19` 共 20 个 `.blob.core.windows.net` 主机，走国外。其他编号和普通 Azure 存储主机仍由后面的 Microsoft 规则接管。[已审查的表达式](scripts/routes.py)中，部分已被后缀覆盖，部分共享托管主机可能走后续规则，例如 Netflix 在 AWS 的动态地址。新增未知正则会使工作流停止，避免将整个公共 CDN 分给单个服务。
+精确域名、后缀、IPv4、IPv6 按各端格式输出。两端无法等价表示所有正则。Disney 和 Epic 的有限主机模式会展开成精确域名。GitHub Actions 存储沿用此前上游列出的 `productionresultssa0` 到 `productionresultssa19` 共 20 个 `.blob.core.windows.net` 主机，走国外。其他编号和普通 Azure 存储主机仍由后面的 Microsoft 规则接管。
+
+上游域名清单新增未审核的正则时，生成器跳过该行，继续处理其他规则。两端都不会直接执行未知正则，也不会把共享 CDN 整体分给单个服务。仅由这条正则覆盖的主机会按后续规则分流。可在 Actions 运行页查看 `Skipped upstream domain regex` 警告，每个来源显示跳过的总数和最多三条带行号的示例。审核后可在 [routes.py](scripts/routes.py) 的 `EXPAND` 中列出精确主机，或在 `SKIP` 中登记确认可忽略的表达式。
 
 ## 选择出口
 
@@ -113,7 +115,7 @@ Claude 的 IP 段在本地按官方 **Inbound** 部分维护，不抓取易变�
 
 每次运行都要按顺序通过以下检查，即使上游内容没有变化也会执行。
 
-1. [Python 单元测试](tests/test_rules.py)检查源数据、双端格式、映射和规则顺序。
+1. [规则测试](tests/test_rules.py)检查源数据、正则处理、双端格式、映射和规则顺序。[日志测试](tests/test_mihomo_log.py)模拟一条命中记录分多次写入，确保脚本读到完整行再判断，策略错误或超时仍会失败。
 2. [转换验证](tests/check_mihomo.py)在临时目录中将 INI 的订阅地址指向本次生成的本地清单，以模拟节点运行 Subconverter v0.9.0。逐条比对 YAML 中的规则、顺序、策略和参数，检查分组类型、倍率过滤以及 Claude AS399358 恰好出现一次。
 3. Mihomo v1.19.36 先用 `-t` 校验完整 YAML，再在本机回环端口运行 [100 个业务用例](tests/mihomo_cases.csv)（78 个 TCP、22 个 UDP）和 [12 个局域网用例](tests/check_mihomo.py)。测试副本将内置 DIRECT 换为测试组，所有组只允许 REJECT。逐条核对协议、目标地址、端口和命中策略。此项验证路由选择，不验证真实节点、语音质量或 iPhone 客户端。
 
@@ -127,7 +129,7 @@ bash scripts/install-test-tools.sh "$tools"
 "$tools/venv/bin/python" -B tests/check_mihomo.py "$tools"
 ```
 
-上游下载失败、数据为空、格式异常、网段冲突、未识别的 ASN、过宽的公共域名或关键服务丢失时停止更新。脚本检查上游最低数量及输出数量相对前一版的变化，超出原数量的 65%–175% 范围会中止。先查 Actions 日志和上游变动，确认合理后再调整校验。测试通过后仅提交有变化的生成文件，两个平台共用一个提交。全局 INI 的策略组及其后的内容原样保留，前面的规则区和 Quantumult X 全局片段由生成器管理。生成目录的变更不会递归触发。不要在此公开仓库存放订阅链接、密钥或带节点凭据的 YAML。
+跳过的正则不计入可用规则数。本地补充和 IP 清单仍严格校验。上游下载失败、数据为空、格式异常、网段冲突、未识别的 ASN、过宽的公共域名或关键服务丢失时停止更新。脚本检查上游最低数量及输出数量相对前一版的变化，超出原数量的 65%–175% 范围会中止。先查 Actions 日志和上游变动，确认合理后再调整校验。测试通过后仅提交有变化的生成文件，两个平台共用一个提交。全局 INI 的策略组及其后的内容原样保留，前面的规则区和 Quantumult X 全局片段由生成器管理。生成目录的变更不会递归触发。不要在此公开仓库存放订阅链接、密钥或带节点凭据的 YAML。
 
 在仓库根目录使用 Python 3.9+ 和 curl 执行以下命令。
 

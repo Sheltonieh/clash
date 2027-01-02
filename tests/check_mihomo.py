@@ -14,8 +14,6 @@ import time
 from collections import Counter
 from pathlib import Path
 
-import yaml
-
 ROOT = Path(__file__).resolve().parents[1]
 RAW = "https://raw.githubusercontent.com/Sheltonieh/clash/refs/heads/main/rules/clash/"
 LOOPBACK = "127.0.0.1"
@@ -95,6 +93,9 @@ def check_conversion(config, expected, types):
 
 
 def convert(tools, work):
+    # The offline log-reader tests run before CI installs PyYAML.
+    import yaml
+
     source = tools / "subconverter"
     for name in ("base", "snippets", "rules"):
         shutil.copytree(source / name, work / name)
@@ -171,12 +172,17 @@ HIT = re.compile(r"\[(TCP|UDP)\] \S+ --> (\[[^\]]+\]|[^ :]+):(\d+) match .+? usi
 
 def wait_for_hit(proc, log, key, expected):
     deadline = time.monotonic() + 5
+    pending = bytearray()
     while proc.poll() is None and time.monotonic() < deadline:
-        line = log.readline()
-        if not line:
+        # A growing file can hit EOF mid-record, even inside a UTF-8 codepoint.
+        # Keep those bytes until the writer finishes the line.
+        chunk = log.readline()
+        pending.extend(chunk)
+        if not chunk.endswith(b"\n"):
             time.sleep(0.01)
             continue
-        hit = HIT.search(line)
+        hit = HIT.search(pending.decode("utf-8"))
+        pending.clear()
         if not hit:
             continue
         protocol, host, dest, policy = hit.groups()
@@ -199,7 +205,7 @@ def verify_routes(proc, port, log, cases):
 
     # A SOCKS acknowledgement can precede routing. Keep each client socket
     # alive until its exact decision is logged, including the first connection.
-    with connect() as control, log.open(encoding="utf-8") as events:
+    with connect() as control, log.open("rb") as events:
         udp_port = request(control, 3, address("0.0.0.0", 0))
         for key, expected in cases.items():
             protocol, host, target_port = key

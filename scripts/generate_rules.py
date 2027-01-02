@@ -2,6 +2,7 @@
 """Build the global routing configuration and rules for both clients. Requires Python 3.9+ and curl."""
 import argparse
 import ipaddress
+import os
 import re
 import subprocess
 import sys
@@ -126,17 +127,49 @@ def youtube_rule(line):
     return domain(kind, value)
 
 
+def regex_rules(name, number, pattern, skipped):
+    """Convert only reviewed hosts. Never run an upstream expression locally."""
+    if not pattern:
+        raise ValueError("empty domain regex")
+    if (name, pattern) in routes.EXPAND:
+        return {domain("DOMAIN", host) for host in routes.EXPAND[name, pattern]}
+    if pattern in routes.SKIP.get(name, ()):
+        print(f"{name} reviewed regex omitted: {pattern}")
+    else:
+        skipped.append((number, pattern))
+    return set()
+
+
+def warn_skipped(name, skipped):
+    if not skipped:
+        return
+    # Keep annotations bounded even if an entire feed changes format.
+    examples = " | ".join(f"line {i}: {pattern[:200]}" for i, pattern in skipped[:3])
+    message = f"{name}: skipped {len(skipped)} unreviewed domain patterns. {examples}"
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        data = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        print(f"::warning title=Skipped upstream domain regex::{data}", flush=True)
+    else:
+        print(f"WARNING: {message}", file=sys.stderr)
+
+
 def parse_source(key, text):
     rules = set()
+    skipped = []
     count = 0
     for i, line in lines(text):
+        # Announced totals count input lines, minimum sizes count usable rules.
+        count += 1
         try:
-            if key == "YouTube":
+            if key == "OpenAI-Voice":
+                rule = ip_rule(line)
+            elif match := re.fullmatch(r"(?:DOMAIN-REGEX,|regexp:)(.*)", line):
+                rules.update(regex_rules(key, i, match[1].strip(), skipped))
+                continue
+            elif key == "YouTube":
                 if not line.startswith(("DOMAIN,", "DOMAIN-SUFFIX,")):
                     raise ValueError(f"unexpected geosite rule: {line}")
                 rule = youtube_rule(line)
-            elif key == "OpenAI-Voice":
-                rule = ip_rule(line)
             elif line.startswith("+."):
                 rule = domain("DOMAIN-SUFFIX", line[2:])
             else:
@@ -145,7 +178,7 @@ def parse_source(key, text):
         except ValueError as error:
             raise ValueError(f"{key} upstream line {i}: {error}") from error
         rules.add(rule)
-        count += 1
+    warn_skipped(key, skipped)
     if key in ("OpenAI-Voice", "YouTube"):
         size = re.search(r"(?m)^# (?:Size|TOTAL):\s*(\d+)\s*$", text)
         if size and int(size[1]) != count:
@@ -289,6 +322,7 @@ def network(name, line):
 
 def classical(name, text, *, local=False):
     result = set()
+    skipped = []
     for i, line in lines(text):
         try:
             if line.startswith("IP-"):
@@ -300,12 +334,7 @@ def classical(name, text, *, local=False):
                 raise ValueError("expected network")
             kind, value = map(str.strip, line.split(",", 1))
             if kind == "DOMAIN-REGEX" and not local:
-                if (name, value) in routes.EXPAND:
-                    result.update(domain("DOMAIN", h) for h in routes.EXPAND[name, value])
-                elif value in routes.SKIP.get(name, ()):
-                    print(f"{name} reviewed regex omitted: {value}")
-                else:
-                    raise ValueError(f"unreviewed regex: {value}")
+                result.update(regex_rules(name, i, value, skipped))
             elif kind == "DOMAIN-SUFFIX" and value in routes.TLDS.get(name, "").split():
                 result.add(Rule(kind, value))
             elif kind in ("DOMAIN", "DOMAIN-SUFFIX") or (local and kind == "DOMAIN-KEYWORD"):
@@ -318,6 +347,7 @@ def classical(name, text, *, local=False):
                 raise ValueError(f"unexpected rule: {line}")
         except ValueError as error:
             raise ValueError(f"{name}:{i}: {error}") from error
+    warn_skipped(name, skipped)
     minimum = 1 if local else routes.MINIMUM[name]
     if not minimum <= len(result) <= (20000 if name == "geolocation-cn" else 5000):
         raise ValueError(f"{name} unexpected source size: {len(result)}")

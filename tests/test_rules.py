@@ -1,8 +1,11 @@
 """Offline tests. Run from the repository root with unittest discover -s tests."""
 import ipaddress
+import io
+import os
 import re
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -318,8 +321,49 @@ class Generator(unittest.TestCase):
                               for i in range(20)})
             self.assertEqual(gen.classical("microsoft", "DOMAIN-SUFFIX,windows.net\n" + pattern),
                              {("DOMAIN-SUFFIX", "windows.net")})
-            with self.assertRaisesRegex(ValueError, "unreviewed regex"):
-                gen.classical("github", pattern.replace("productionresultssa", "other"))
+
+    def test_new_regex_skipped_without_broadening_other_rules(self):
+        data = ("DOMAIN,first.example.org\n"
+                r"DOMAIN-REGEX,^other\d{1,3}\.blob\.core\.windows\.net$" "\n"
+                "DOMAIN-REGEX,^.*%0A::error::example\nDOMAIN-SUFFIX,last.example.org")
+        out = io.StringIO()
+        with patch.dict(gen.routes.MINIMUM, github=2), patch.dict(os.environ, GITHUB_ACTIONS="true"), \
+                redirect_stdout(out):
+            self.assertEqual(gen.classical("github", data),
+                             {("DOMAIN", "first.example.org"), ("DOMAIN-SUFFIX", "last.example.org")})
+        self.assertEqual(len(out.getvalue().splitlines()), 1)
+        self.assertIn("::warning ", out.getvalue())
+        self.assertIn("github: skipped 2", out.getvalue())
+        self.assertIn(r"line 2: ^other\d{1,3}", out.getvalue())
+        self.assertIn("%250A", out.getvalue())
+
+    def test_skipped_regex_counts_only_as_input(self):
+        data = "# TOTAL: 2\nDOMAIN-SUFFIX,youtube.com\nDOMAIN-REGEX,^.*$"
+        err = io.StringIO()
+        with patch.dict(gen.MIN_SOURCE, YouTube=1, Claude=1), \
+                patch.dict(os.environ, GITHUB_ACTIONS="false"), redirect_stderr(err):
+            self.assertEqual(gen.parse_source("YouTube", data), {("DOMAIN-SUFFIX", "youtube.com")})
+            self.assertEqual(gen.parse_source("Claude", "regexp:^.*$\n+.claude.ai"),
+                             {("DOMAIN-SUFFIX", "claude.ai")})
+            with self.assertRaisesRegex(ValueError, "announced"):
+                gen.parse_source("YouTube", data.replace("TOTAL: 2", "TOTAL: 3"))
+            with self.assertRaisesRegex(ValueError, "size"):
+                gen.parse_source("Claude", "regexp:^.*$")
+            with self.assertRaisesRegex(ValueError, "size"):
+                gen.classical("github", "DOMAIN,github.com\nDOMAIN-REGEX,^.*$")
+        self.assertIn("YouTube: skipped 1", err.getvalue())
+        self.assertIn("Claude: skipped 1", err.getvalue())
+
+    def test_wrong_source_and_empty_patterns_still_fail(self):
+        with patch.dict(gen.routes.MINIMUM, {"google": 1, "ip/telegram": 1}):
+            with self.assertRaisesRegex(ValueError, "empty domain regex"):
+                gen.classical("google", "DOMAIN,google.com\nDOMAIN-REGEX,")
+            with self.assertRaisesRegex(ValueError, "expected network"):
+                gen.classical("ip/telegram", "IP-CIDR,1.1.1.0/24\nDOMAIN-REGEX,^.*$")
+            with self.assertRaisesRegex(ValueError, "unexpected rule"):
+                gen.classical("Check", "DOMAIN,example.com\nDOMAIN-REGEX,^.*$", local=True)
+            with self.assertRaises(ValueError):
+                gen.parse_source("OpenAI-Voice", "DOMAIN-REGEX,^.*$")
 
     def test_exact_suffix_and_keyword(self):
         raw = "+.foo.org\nbar.example.com\nbar.example.com\n"
@@ -343,7 +387,7 @@ class Generator(unittest.TestCase):
             self.assertEqual(len(gen.classical("disney", r"DOMAIN-REGEX,^hses[1-7]?\.akamaized\.net$")), 8)
             for bad in ("", "DOMAIN-SUFFIX,com", "DOMAIN,abc.com,direct", "DOMAIN-KEYWORD,google",
                         "IP-CIDR,10.0.0.0/8", "DOMAIN-SUFFIX,amazonaws.com",
-                        "DOMAIN-REGEX,^.*", "IP-ASN,399358", "not-a-rule"):
+                        "IP-ASN,399358", "not-a-rule"):
                 with self.assertRaises(ValueError, msg=bad):
                     gen.classical("google", bad)
             for bad in ("DOMAIN,example.org", "IP-CIDR,10.0.0.0/8", "IP-CIDR6,1.1.1.0/24",
@@ -361,7 +405,7 @@ class Generator(unittest.TestCase):
             gen.check_networks(groups)
 
     def test_bad_feed(self):
-        for value in ("", "   # error", "<html>Bad gateway</html>", "+.foo.*", "regexp:.*", "+.one.net"):
+        for value in ("", "   # error", "<html>Bad gateway</html>", "+.foo.*", "regexp:", "+.one.net"):
             with self.assertRaises(ValueError):
                 gen.parse_source("Claude", value)
         for line in ("IP-ASN,14061", "IP-ASN,20473", "IP-ASN,42", "IP-CIDR,0.0.0.0/0",
