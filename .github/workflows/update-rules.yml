@@ -18,6 +18,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: update-global-rules
@@ -34,7 +35,7 @@ jobs:
           ref: main
           persist-credentials: false
       - name: Generate both clients and the shared policy order
-        run: python3 -B scripts/generate_rules.py
+        run: python3 -B scripts/generate_rules.py --regex-report "$RUNNER_TEMP/unknown-regex.json"
       - name: Validate rules and policy mapping
         run: python3 -B -m unittest discover -s tests -v
       - name: Install and verify Subconverter, Mihomo and GeoIP data
@@ -59,3 +60,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "同步 OpenClash 与 Quantumult X 全局分流"
           git -c credential.helper='!gh auth git-credential' push origin HEAD:main
+      - name: Notify the owner of new upstream domain patterns
+        if: ${{ !cancelled() && github.repository == 'Sheltonieh/clash' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/notify_regex.py "$RUNNER_TEMP/unknown-regex.json"

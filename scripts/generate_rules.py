@@ -2,6 +2,7 @@
 """Build the global routing configuration and rules for both clients. Requires Python 3.9+ and curl."""
 import argparse
 import ipaddress
+import json
 import os
 import re
 import subprocess
@@ -153,9 +154,10 @@ def warn_skipped(name, skipped):
         print(f"WARNING: {message}", file=sys.stderr)
 
 
-def parse_source(key, text):
+def parse_source(key, text, *, skipped=None):
     rules = set()
-    skipped = []
+    if skipped is None:
+        skipped = []
     count = 0
     for i, line in lines(text):
         # Announced totals count input lines, minimum sizes count usable rules.
@@ -320,9 +322,10 @@ def network(name, line):
     return Rule(expected, str(net))
 
 
-def classical(name, text, *, local=False):
+def classical(name, text, *, local=False, skipped=None):
     result = set()
-    skipped = []
+    if skipped is None:
+        skipped = []
     for i, line in lines(text):
         try:
             if line.startswith("IP-"):
@@ -545,23 +548,40 @@ def publish(directory, outputs, check=False):
     return len(changes)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="compare without writing")
-    parser.add_argument("--source-dir", type=Path, help="offline inputs named after URL basenames")
-    args = parser.parse_args()
+def load_sources(source_dir=None, regex_report=None):
+    feeds = {**SOURCES, **FEEDS}
+    # One list per worker input. Preserve full patterns, not the truncated log samples.
+    skipped = {name: [] for name in feeds}
 
     def read(item):
         name, url = item
         filename = ("ip-" if name.startswith("ip/") else "") + url.split("/")[-1]
         print(f"Reading {name}: {url}", flush=True)
-        data = ((args.source_dir / filename).read_text(encoding="utf-8-sig")
-                if args.source_dir else fetch(url))
-        rules = parse_source(name, data) if name in SOURCES else classical(name, data)
-        return name, rules
+        data = ((source_dir / filename).read_text(encoding="utf-8-sig")
+                if source_dir else fetch(url))
+        parse = parse_source if name in SOURCES else classical
+        return name, parse(name, data, skipped=skipped[name])
 
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        sources = dict(pool.map(read, {**SOURCES, **FEEDS}.items()))
+    try:
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            return dict(pool.map(read, feeds.items()))
+    finally:
+        # Report observations even when a separate feed or validation fails.
+        if regex_report:
+            report = {name: rows for name, rows in skipped.items() if rows}
+            try:
+                regex_report.write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
+            except OSError as error:
+                print(f"::warning::Could not save regex report ({error.strerror})", file=sys.stderr)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="compare without writing rule outputs")
+    parser.add_argument("--source-dir", type=Path, help="offline inputs named after URL basenames")
+    parser.add_argument("--regex-report", type=Path, help="write unreviewed domain patterns as JSON")
+    args = parser.parse_args()
+    sources = load_sources(args.source_dir, args.regex_report)
     groups = assemble(sources, ROOT / "list")
     for key in POLICIES:
         print(f"{key}: {len(groups[key])} -> {POLICIES[key]}")

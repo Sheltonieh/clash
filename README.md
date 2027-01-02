@@ -113,9 +113,19 @@ Claude 的 IP 段在本地按官方 **Inbound** 部分维护，不抓取易变�
 
 [GitHub Actions](.github/workflows/update-rules.yml) 每天计划在台北时间 04:17 执行，实际开始时间可能有延迟。修改补充文件、生成器、测试、配置或工作流并推送至 `main` 也会触发。在 Actions → Update OpenClash and Quantumult X rules → Run workflow 选择 `main` 可手动重试。
 
+#### 未知正则提醒
+
+生成器将未审核的正则写入运行器临时目录。每轮同步结束时，[通知脚本](scripts/notify_regex.py)把首次发现的正则合并为一张 [GitHub Issue](https://github.com/Sheltonieh/clash/issues)，提及仓库所有者，并附上来源、行号和运行链接。是否收到邮件取决于个人的 [GitHub 通知设置](https://github.com/settings/notifications)。
+
+- 按去除首尾空白后的完整正则文本去重，区分大小写。相同正则换行号、换来源或再次出现，都不会重复建单或评论。未审核的规则仍会在每次运行日志中显示警告。
+- 脚本会检查机器人创建的开放和已关闭 Issue。处理完可以直接关闭，删除 Issue 或清除正文中的隐藏标记会丢失对应的去重记录。
+- 通知步骤使用内置 `GITHUB_TOKEN` 的 `issues: write` 权限。查询历史失败时暂停建单，通知失败不会阻止规则发布。下次运行会重新检查仍存在的未知正则。每轮最多一张 Issue，正文放不下的条目也留到后续检查。
+
+#### 发布前验证
+
 每次运行都要按顺序通过以下检查，即使上游内容没有变化也会执行。
 
-1. [规则测试](tests/test_rules.py)检查源数据、正则处理、双端格式、映射和规则顺序。[日志测试](tests/test_mihomo_log.py)模拟一条命中记录分多次写入，确保脚本读到完整行再判断，策略错误或超时仍会失败。
+1. [规则测试](tests/test_rules.py)检查源数据、正则处理、双端格式、映射和规则顺序。[通知测试](tests/test_notify_regex.py)模拟建单、跨来源去重和 API 异常。[日志测试](tests/test_mihomo_log.py)模拟一条命中记录分多次写入，确保脚本读到完整行再判断，策略错误或超时仍会失败。
 2. [转换验证](tests/check_mihomo.py)在临时目录中将 INI 的订阅地址指向本次生成的本地清单，以模拟节点运行 Subconverter v0.9.0。逐条比对 YAML 中的规则、顺序、策略和参数，检查分组类型、倍率过滤以及 Claude AS399358 恰好出现一次。
 3. Mihomo v1.19.36 先用 `-t` 校验完整 YAML，再在本机回环端口运行 [100 个业务用例](tests/mihomo_cases.csv)（78 个 TCP、22 个 UDP）和 [12 个局域网用例](tests/check_mihomo.py)。测试副本将内置 DIRECT 换为测试组，所有组只允许 REJECT。逐条核对协议、目标地址、端口和命中策略。此项验证路由选择，不验证真实节点、语音质量或 iPhone 客户端。
 
